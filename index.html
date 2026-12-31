@@ -287,7 +287,6 @@ a.statsbtn{text-decoration:none}.statsbtn:hover{background:var(--hover)}.statsbt
 .kpi{border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .kpi b{font:650 clamp(26px,3.4vw,34px)/1.05 Newsreader,Georgia,serif;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi span{font-size:14px;color:var(--ink)}.kpi small{font-size:12.5px;color:var(--mute)}
-.minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.minis .kpi b{font-size:26px}
 .stc{border:1px solid var(--line);border-radius:14px;padding:20px clamp(14px,2.5vw,24px);margin-bottom:18px;background:var(--bg)}
 .stc h2{font:650 23px/1.2 Newsreader,Georgia,serif;margin:0 0 6px}
 .stn{color:var(--mute);font-size:14.5px;margin:0 0 14px;line-height:1.5}.stn b{color:var(--ink)}
@@ -341,6 +340,8 @@ a.statsbtn{text-decoration:none}.statsbtn:hover{background:var(--hover)}.statsbt
 .tmw{position:absolute;box-shadow:inset 0 0 0 3px var(--bg);pointer-events:none}
 .tmw span{position:absolute;left:8px;top:6px;font:650 15px/1 Newsreader,Georgia,serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45)}
 .hb{display:flex;flex-direction:column;gap:7px}
+.hb.hb2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 28px}
+@media(max-width:860px){.hb.hb2{grid-template-columns:minmax(0,1fr)}}
 .hbr{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr) auto;align-items:center;gap:10px;font-size:13.5px}
 .hbr[data-go]{cursor:pointer;border-radius:6px}.hbr[data-go]:hover .hbl{color:var(--acc)}
 .hbl{display:flex;align-items:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -359,8 +360,6 @@ a.statsbtn{text-decoration:none}.statsbtn:hover{background:var(--hover)}.statsbt
 .vbs span{display:block;flex-shrink:0}
 .vbn{font-size:12px;color:var(--mute);margin-bottom:3px;font-variant-numeric:tabular-nums}
 .vbl{font-size:12px;color:var(--mute);margin-top:6px;white-space:nowrap}
-.cloud{line-height:1.35;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
-.cloud span{font-family:Newsreader,Georgia,serif;font-weight:650;color:var(--ink)}
 .mx{display:grid;gap:5px;font-size:13.5px;overflow-x:auto}
 .mxh{display:flex;align-items:center;font-weight:600;padding:6px 4px;white-space:nowrap}.mxh.row{padding-right:10px}
 .mxc{border-radius:8px;min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center}
@@ -368,25 +367,11 @@ a.statsbtn{text-decoration:none}.statsbtn:hover{background:var(--hover)}.statsbt
 .hm{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:1fr;gap:3px}
 .hm span{aspect-ratio:1;border-radius:3px;border:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 .hmax{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:6px}
-.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(30%,120px),1fr));gap:8px}
-.wi{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:8px;overflow:hidden;background:var(--card);cursor:pointer}
-.wi img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s}.wi:hover img{transform:scale(1.04)}
-.wi i{position:absolute;left:6px;bottom:6px;width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 2px #fff}
-.mtl{display:flex;flex-direction:column}
-.mtl>div{display:grid;grid-template-columns:72px 18px minmax(0,1fr);align-items:center;font-size:14px;min-height:30px;position:relative;cursor:pointer}
-.mtl>div::before{content:"";position:absolute;left:80px;top:0;bottom:0;width:2px;background:var(--line)}
-.mtl span{font-weight:600;text-align:right;padding-right:8px}.mtl i{width:10px;height:10px;border-radius:50%;border:2.5px solid;background:var(--bg);position:relative;z-index:1;margin-left:3px}
-.mtl b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mtl .more{color:var(--mute);font-size:13px;padding-left:90px;cursor:default}
-.mtl>div[data-go]:hover b{color:var(--acc)}
-.ringrow{display:flex;align-items:center;gap:16px}
 .stubs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px}
 .stubs button{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 2px;text-align:left;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:9px 12px;cursor:pointer}
 .stubs button:hover{border-color:var(--acc)}
 .stubs span{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stubs small{grid-column:2;color:var(--mute);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
-.facts div{border-radius:12px;background:var(--card);padding:14px 16px;display:flex;flex-direction:column;gap:2px;min-width:0}
-.facts span{font-size:13px;color:var(--mute)}.facts b{font:650 22px/1.15 Newsreader,Georgia,serif;overflow-wrap:anywhere}.facts small{font-size:12.5px;color:var(--mute)}
 .empty{max-width:520px;margin:12vh auto;padding:0 24px;text-align:center}
 .empty h1{font:650 40px/1.1 Newsreader,Georgia,serif;margin:0 0 10px}
 .empty p{color:var(--mute);margin:0 0 24px}
@@ -2400,10 +2385,6 @@ function donut(parts, size = 180, label = '') {
   }).join('');
   return `<svg viewBox="0 0 200 200" width="${size}" height="${size}" role="img" aria-label="${esc(label)}">${arcs}<text x="100" y="96" text-anchor="middle" class="dn1">${esc(parts.length ? fmt(tot) : '0')}</text><text x="100" y="118" text-anchor="middle" class="dn2">${esc(label)}</text></svg>`;
 }
-function ring(frac, color, size = 120) {
-  const r = 48, C = 2 * Math.PI * r;
-  return `<svg viewBox="0 0 120 120" width="${size}" height="${size}" role="img" aria-label="${Math.round(frac * 100)}% done"><circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--line)" stroke-width="12"/><circle cx="60" cy="60" r="${r}" fill="none" stroke="${color}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C * frac} ${C}" transform="rotate(-90 60 60)"/><text x="60" y="66" text-anchor="middle" class="dn1" style="font-size:24px">${Math.round(frac * 100)}%</text></svg>`;
-}
 function squarify(items, x, y, w, h) {
   // items: [{v,...}] sorted desc; returns [{...item, x,y,w,h}] in % units
   const out = []; let rest = items.filter(i => i.v > 0).slice();
@@ -2601,19 +2582,12 @@ function renderStats(W, allW = W, focusId = 'all') {
         return `<div class="dcol" title="${d}s: ${t} mention${t === 1 ? '' : 's'}${t ? ' (' + parts.filter(x => x.n).map(x => x.l + ' ' + x.n).join(', ') + ')' : ''}">${showN && t ? `<span class="dn">${t}</span>` : ''}<div class="dst" style="height:${t ? Math.max(0.5, t / dmax * 100) : 0}%">${parts.map(x => x.n ? `<span style="flex:${x.n} 0 0;background:${x.c}"></span>` : '').join('')}</div></div>`; }).join('')}</div>
       <div class="dax">${decs.map(d => `<span>${(d / 10) % step === 0 ? d : ''}</span>`).join('')}</div></div></section>`;
   }
-  // names + words (multi-word proper nouns via StatsExtra when loaded)
-  const freq = {};
-  for (const p of all) for (const w of p.a.words) {
-    const low = w.toLowerCase().replace(/^['’\-]+|['’\-]+$/g, '').replace(/[’']s$/, '');
-    if (low.length > 3 && !STOP.has(low)) freq[low] = (freq[low] || 0) + 1;
-  }
-  const topWords = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 40);
-  const wmax = topWords.length ? topWords[0][1] : 1;
+  // most mentioned names (multi-word proper nouns via StatsExtra when loaded)
   let namesHtml = '';
   if (window.StatsExtra) {
     const ents = StatsExtra.extractEntities(all, 18);
     const emax = Math.max(1, ...ents.map(e => e.count));
-    namesHtml = ents.length ? `<div class="hb">${ents.map(e => {
+    namesHtml = ents.length ? `<div class="hb hb2">${ents.map(e => {
       const wid = Object.entries(e.byWorld).sort((a, b) => b[1] - a[1])[0]?.[0];
       const w = W.find(x => x.id === wid) || allW.find(x => x.id === wid);
       const col = w ? w.accent : 'var(--acc)';
@@ -2637,8 +2611,7 @@ function renderStats(W, allW = W, focusId = 'all') {
     const topNames = Object.entries(names).filter(([k, o]) => o.n >= 2 && (lowerSeen[k.toLowerCase()] || 0) <= o.n * 0.25).sort((a, b) => b[1].n - a[1].n).slice(0, 18);
     namesHtml = hbars(topNames.map(([k, o]) => { const wid = Object.entries(o.w).sort((a, b) => b[1] - a[1])[0][0]; const w = W.find(x => x.id === wid); return { l: k, v: o.n, c: w ? w.accent : 'var(--acc)', dot: w ? w.accent : null }; }));
   }
-  h += `<section class="stc two"><div><h2>Most mentioned names</h2><p class="stn">Multi-word names, places, institutions, and military designations (with how many pages mention them).</p>${namesHtml}</div>
-    <div><h2>Favourite words</h2><p class="stn">The ${topWords.length} words you use most, after leaving out everyday ones like "the" and "which".</p><div class="cloud">${topWords.map(([k, n]) => `<span style="font-size:${13 + 19 * Math.sqrt(n / wmax)}px;opacity:${0.55 + 0.45 * n / wmax}" title="${n} times">${esc(k)}</span>`).join(' ')}</div></div></section><div id="seNlpSlot"></div>`;
+  h += `<section class="stc"><h2>Most mentioned names</h2><p class="stn">Multi-word names, places, institutions, and military designations (with how many pages mention them).</p>${namesHtml}</section><div id="seNlpSlot"></div>`;
   // cross mentions (always across all worlds so single-world filter keeps cross-world context)
   if (allW.length > 1) {
     const cnt = (w, name) => { const re = new RegExp('\\b' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\w*', 'gi'); return w.pages.reduce((a, p) => a + (p.a.text.match(re) || []).length, 0); };
@@ -2657,34 +2630,7 @@ function renderStats(W, allW = W, focusId = 'all') {
   fresh.push({ l: 'Never edited', n: all.filter(p => !p.a.v).length });
   h += `<section class="stc two"><div id="actHeat"><h2>Recent activity</h2><p class="stn">The last 26 weeks, coloured by each page's latest edit date (upgrades to true daily word history once connected).</p><div class="hm">${cells}</div><div class="hmax"><span>${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span><span>today</span></div></div>
     <div><h2>How fresh the pages are</h2>${hbars(fresh.map((f, i) => ({ l: f.l, v: f.n, c: ['var(--acc)', 'color-mix(in srgb,var(--acc) 60%,var(--card))', 'color-mix(in srgb,var(--mute) 60%,var(--card))', 'var(--line)'][i] })))}</div></section>`;
-  // images wall
-  const wall = all.flatMap(p => p.a.imgs.map(src => ({ src, p }))).slice(0, 24);
-  if (wall.length) h += `<section class="stc"><h2>Image wall</h2><p class="stn">${fmt(imgsN)} images across the project${imgsN > wall.length ? `; here are ${wall.length}` : ''}. Tap one to open its page.</p><div class="wall">${wall.map(x => `<button class="wi" data-go="${esc(x.p.w.id + '|' + x.p.id)}" title="${esc(x.p.title)} (${esc(x.p.w.name)})"><img src="${esc(x.src)}" alt="" loading="lazy" decoding="async"><i style="background:${x.p.w.accent}"></i></button>`).join('')}</div></section>`;
-  // timelines + checklists
-  const allEv = all.flatMap(p => p.a.events.map(e => ({ e, p, k: dateKey(e.date) }))).filter(x => isFinite(x.k)).sort((a, b) => a.k - b.k);
-  h += `<section class="stc two"><div><h2>Timelines</h2>${allEv.length ? `<p class="stn">${evN} events in ${tlN} timeline${tlN === 1 ? '' : 's'}, spanning <b>${esc(allEv[0].e.date)}</b> to <b>${esc(allEv[allEv.length - 1].e.date)}</b>.</p><div class="mtl">${allEv.slice(0, 14).map(x => `<div data-go="${esc(x.p.w.id + '|' + x.p.id)}" role="button" tabindex="0"><span style="color:${x.p.w.accent}">${esc(x.e.date)}</span><i style="border-color:${x.p.w.accent}"></i><b>${esc(x.e.title || 'Untitled event')}</b></div>`).join('')}${allEv.length > 14 ? `<div class="more">and ${allEv.length - 14} more</div>` : ''}</div>` : '<p class="stn">No dated timeline events yet. Add a timeline from the toolbar on any page.</p>'}</div>
-    <div><h2>Checklists</h2>${chk ? `<div class="ringrow">${ring(done / chk, 'var(--acc)')}<p class="stn"><b>${done}</b> of <b>${chk}</b> checklist items done across ${all.filter(p => p.a.chk).length} page${all.filter(p => p.a.chk).length === 1 ? '' : 's'}.</p></div>` : '<p class="stn">No checklists yet. Type [] then a space on any page to start one.</p>'}
-    <h2 style="margin-top:22px">Structure</h2><div class="minis">${kpi(fmt(all.reduce((a, p) => a + p.a.heads, 0)), 'headings')}${kpi(fmt(all.reduce((a, p) => a + p.a.lists, 0)), 'lists')}${kpi(fmt(all.reduce((a, p) => a + p.a.links, 0)), 'links')}</div></div></section>`;
-  // needs writing
-  const stubs = all.filter(p => p.a.words.length < 40).sort((a, b) => a.a.words.length - b.a.words.length);
-  h += `<section class="stc"><h2>Needs writing</h2><p class="stn">${stubs.length ? `${stubs.length} page${stubs.length === 1 ? ' is' : 's are'} empty or under 40 words.` : 'Every page has at least 40 words.'}</p><div class="stubs">${stubs.map(p => `<button data-go="${esc(p.w.id + '|' + p.id)}"><i style="background:${p.w.accent}"></i><span>${esc(p.title)}</span><small>${p.a.words.length ? p.a.words.length + ' words' : 'empty'} · ${esc(p.w.name)}${p.section ? ' › ' + esc(p.section) : ''}</small></button>`).join('')}</div></section>`;
-  // fun facts
-  const longestWord = [...uniq].filter(x => !/[-’']/.test(x)).sort((a, b) => b.length - a.length)[0] || '—';
-  const nums = {}; for (const p of all) for (const m of p.a.text.matchAll(/\b\d[\d,.]*\b/g)) { const k = m[0].replace(/[.,]$/, ''); if (k.length > 1 && !/^(1[5-9]\d\d|20\d\d|21\d\d)$/.test(k)) nums[k] = (nums[k] || 0) + 1; }
-  const topNum = Object.entries(nums).sort((a, b) => b[1] - a[1])[0];
-  const money = all.reduce((a, p) => a + (p.a.text.match(/\$\s?\d/g) || []).length, 0);
-  const allSent = all.flatMap(p => p.a.text.split(/[.!?]+\s|\n/).map(s => s.trim()).filter(Boolean).map(s => ({ s, p, n: s.split(/\s+/).length })));
-  const longSent = allSent.sort((a, b) => b.n - a.n)[0];
-  const busiestSec = Object.values(all.reduce((m, p) => { if (p.section) { const k = p.w.id + '\0' + p.section; (m[k] = m[k] || { l: p.section, w: p.w, n: 0 }); m[k].n += p.a.words.length; } return m; }, {})).sort((a, b) => b.n - a.n)[0];
-  const facts = [
-    ['Longest word', longestWord, longestWord.length + ' letters'],
-    ['Most repeated number', topNum ? topNum[0] : '—', topNum ? topNum[1] + ' times' : ''],
-    ['Money figures', fmt(money), 'dollar amounts written'],
-    ['Longest sentence', longSent ? longSent.n + ' words' : '—', longSent ? 'in ' + longSent.p.title : ''],
-    ['Biggest section', busiestSec ? busiestSec.l : '—', busiestSec ? fmt(busiestSec.n) + ' words · ' + busiestSec.w.name : ''],
-    ['Typing time', Math.round(words / 40 / 60 * 10) / 10 + ' h', 'at 40 words a minute'],
-  ];
-  h += `<section class="stc"><h2>Fun facts</h2><div class="facts">${facts.map(([a, b, c]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b><small>${esc(c)}</small></div>`).join('')}</div></section><section class="stc" id="seHealth"></section>`;
+  h += `<section class="stc" id="seHealth"></section>`;
   return h;
 }
 
