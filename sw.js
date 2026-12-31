@@ -5,7 +5,7 @@
    - /api/*: never touched. The pages keep their own copy on the device and sync when back online.
    - Images (/_blob/*, /images/*), fonts and script libraries: served from the cache, refreshed in the background.
    - World map tiles: cached as you look at them (the newest 1500 are kept). */
-const V = 'wb-6';
+const V = 'wb-7';
 const SHELL = ['/', '/charts.js', '/vennsa-map/', '/zaraya-map/', '/world-map/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/maskable-512.png'];
 const LIBS = /(^|\.)(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net|unpkg\.com)$/;
 const TILES = /(^|\.)(tiles\.openfreemap\.org|server\.arcgisonline\.com|tiles\.maps\.eox\.at|s3\.amazonaws\.com|basemap\.nationalmap\.gov)$/;
