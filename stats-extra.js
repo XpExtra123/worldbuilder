@@ -244,7 +244,7 @@ function renderSectionParity(allWorlds, focusWorldId) {
   const data = sectionParity(allWorlds);
   if (!data.rows.length) return '';
   const covText = data.sharedCount
-    ? `Blueprint coverage (${data.sharedCount} shared section${data.sharedCount === 1 ? '' : 's'}): ` +
+    ? `Blueprint coverage across ${data.sharedCount} shared section${data.sharedCount === 1 ? '' : 's'}: ` +
       data.coverage.map(c => `<b>${esc(c.w.name)}</b> ${c.covered}/${c.total}`).join(' · ') + '.'
     : 'Compare how each world organizes its sections side by side.';
   let h = `<section class="stc"><h2>Section parity across worlds</h2><p class="stn">Matching sections compared side by side across every scrapbook. ${covText} Tap any filled cell to jump into that section.</p>`;
@@ -550,7 +550,7 @@ function renderPageGraph(allWorlds, activeWorlds) {
   const hubMax = Math.max(1, ...topHubs.map(x => x.inCount));
   const topOrphans = g.orphans.slice(0, 12);
 
-  let h = `<section class="stc"><h2>How pages connect</h2><p class="stn">Implicit cross-references discovered by matching page titles and acronyms mentioned across other pages (even without hyperlinks).</p>`;
+  let h = `<section class="stc"><h2>How pages connect</h2><p class="stn">Implicit cross-references discovered by matching page titles and acronyms mentioned across other pages, even without hyperlinks.</p>`;
   h += `<div class="se-graph-kpis">
     <div class="se-gkpi"><b>${fmt(s.totalEdges)}</b><span>page-to-page links</span><small>${s.crossWorldCount} across worlds</small></div>
     <div class="se-gkpi"><b>${connPct}%</b><span>pages connected</span><small>${s.connectedPages} of ${s.totalPages} pages</small></div>
@@ -561,15 +561,15 @@ function renderPageGraph(allWorlds, activeWorlds) {
   h += `<div class="stc two" style="border:0;padding:0;margin:0">`;
   h += `<div><h3 style="font:650 19px/1.2 Newsreader,Georgia,serif;margin:0 0 4px">Most referenced pages</h3><p class="stn">Pages whose topic is mentioned in the most other pages.</p>${topHubs.length ? `<div class="hb">${topHubs.map(x => {
     const sample = x.sources.slice(0, 4).map(e => e.from.title).join(', ');
-    const tip = `${x.p.title} (${x.p.w.name}): mentioned ${fmt(x.totalMentions)} times across ${x.inCount} page${x.inCount === 1 ? '' : 's'} — e.g. ${sample}`;
+    const tip = `${x.p.title} · ${x.p.w.name}: mentioned ${fmt(x.totalMentions)} times across ${x.inCount} page${x.inCount === 1 ? '' : 's'} — e.g. ${sample}`;
     return `<div class="hbr" data-go="${esc(x.p.w.id + '|' + x.p.id)}" role="button" tabindex="0"><span class="hbl" title="${esc(tip)}"><i style="background:${x.p.w.accent}"></i><span style="overflow:hidden;text-overflow:ellipsis">${esc(x.p.title)}</span></span><span class="hbt"><span class="hbf" style="width:${Math.max(0.5, x.inCount / hubMax * 100)}%;background:${x.p.w.accent}"></span></span><span class="hbv">${x.inCount} pg</span></div>`;
   }).join('')}</div>` : '<p class="stn">No cross-page references detected yet.</p>'}</div>`;
 
-  h += `<div><h3 style="font:650 19px/1.2 Newsreader,Georgia,serif;margin:0 0 4px">Unreferenced pages</h3><p class="stn">Substantial pages (40+ words) that no other page mentions by name yet.</p>${topOrphans.length ? `<div class="stubs">${topOrphans.map(x => `<button data-go="${esc(x.p.w.id + '|' + x.p.id)}"><i style="background:${x.p.w.accent}"></i><span>${esc(x.p.title)}</span><small>${fmt(x.words)} words · cites ${x.outCount} other${x.outCount === 1 ? '' : 's'}</small></button>`).join('')}</div>` : '<p class="stn">Every substantial page is referenced somewhere else.</p>'}</div>`;
+  h += `<div><h3 style="font:650 19px/1.2 Newsreader,Georgia,serif;margin:0 0 4px">Unreferenced pages</h3><p class="stn">Substantial pages of 40+ words that no other page mentions by name yet.</p>${topOrphans.length ? `<div class="stubs">${topOrphans.map(x => `<button data-go="${esc(x.p.w.id + '|' + x.p.id)}"><i style="background:${x.p.w.accent}"></i><span>${esc(x.p.title)}</span><small>${fmt(x.words)} words · cites ${x.outCount} other${x.outCount === 1 ? '' : 's'}</small></button>`).join('')}</div>` : '<p class="stn">Every substantial page is referenced somewhere else.</p>'}</div>`;
   h += `</div>`;
 
   if (g.crossWorld.length) {
-    h += `<div class="se-cross"><h3>Cross-world page mentions</h3><div class="se-crosslist">${g.crossWorld.slice(0, 10).map(e => `<button class="se-crosschip" data-go="${esc(e.from.w.id + '|' + e.from.id)}" title="${esc(e.from.w.name)} › ${esc(e.from.title)} mentions ${esc(e.to.w.name)} › ${esc(e.to.title)} (${e.count}×)"><i style="background:${e.from.w.accent}"></i><span>${esc(e.from.title)}</span><small>→</small><i style="background:${e.to.w.accent}"></i><span>${esc(e.to.title)}</span><small>${e.count}×</small></button>`).join('')}</div></div>`;
+    h += `<div class="se-cross"><h3>Cross-world page mentions</h3><div class="se-crosslist">${g.crossWorld.slice(0, 10).map(e => `<button class="se-crosschip" data-go="${esc(e.from.w.id + '|' + e.from.id)}" title="${esc(e.from.w.name)} › ${esc(e.from.title)} mentions ${esc(e.to.w.name)} › ${esc(e.to.title)} · ${e.count}×"><i style="background:${e.from.w.accent}"></i><span>${esc(e.from.title)}</span><small>→</small><i style="background:${e.to.w.accent}"></i><span>${esc(e.to.title)}</span><small>${e.count}×</small></button>`).join('')}</div></div>`;
   }
   h += `</section>`;
   return h;
@@ -689,7 +689,7 @@ function writingStyle(allWorlds, activeWorlds) {
 function renderWritingStyle(allWorlds, activeWorlds) {
   const rows = writingStyle(allWorlds, activeWorlds).filter(r => r.words > 0);
   if (!rows.length) return '';
-  let h = `<section class="stc"><h2>Writing style &amp; signature vocabulary</h2><p class="stn">Length-normalized vocabulary richness (MATTR over 250-word windows, so bigger books aren't penalized), Flesch-Kincaid reading grade, and each world's most statistically distinctive words.</p><div class="se-stylegrid">`;
+  let h = `<section class="stc"><h2>Writing style &amp; signature vocabulary</h2><p class="stn">Length-normalized vocabulary richness over 250-word MATTR windows so bigger books aren't penalized, Flesch-Kincaid reading grade, and each world's most statistically distinctive words.</p><div class="se-stylegrid">`;
   for (const r of rows) {
     const mPct = (r.mattr.value * 100).toFixed(1) + '%';
     const gStr = r.grade != null ? 'Grade ' + r.grade.toFixed(1) : '—';
@@ -805,8 +805,8 @@ function renderArsenalCard(el, allWorlds, activeWorlds, data, metric = 'platform
   const ranked = s.byCountry.slice().sort((a, b) => activeM[2](b) - activeM[2](a) || b.platforms - a.platforms);
   const rmax = Math.max(1, ...ranked.map(c => activeM[2](c)));
 
-  let h = `<div class="se-ahead"><div><h2>Military arsenal</h2><p class="stn">Order-of-battle catalogue pulled live from the <a href="/world-map/" style="color:var(--acc)">World map</a> forces planner (<code>world-map/arsenal.js</code>), comparing your armed worlds against ${s.byCountry.filter(c => !c.fictional).length} real-world powers.</p></div>
-    <div class="se-tabs" role="group" aria-label="Arsenal metric">${METRICS.map(([id, lbl]) => `<button data-ametric="${id}" aria-pressed="${id === activeM[0]}">${esc(lbl)}</button>`).join('')}</div></div>`;
+  let h = `<div class="se-ahead"><div><h2>Military arsenal</h2><p class="stn">Order-of-battle catalogue pulled live from the <a href="/world-map/" style="color:var(--acc)">World map</a> forces planner, comparing your armed worlds against ${s.byCountry.filter(c => !c.fictional).length} real-world powers.</p></div>
+    ${s.armedActive.length ? `<div class="se-tabs" role="group" aria-label="Arsenal metric">${METRICS.map(([id, lbl]) => `<button data-ametric="${id}" aria-pressed="${id === activeM[0]}">${esc(lbl)}</button>`).join('')}</div>` : ''}</div>`;
 
   if (s.armedActive.length) {
     h += `<div class="se-acards">${s.armedActive.map(c => {
@@ -819,7 +819,7 @@ function renderArsenalCard(el, allWorlds, activeWorlds, data, metric = 'platform
           <div><b>${c.maxStrike ? fmt(c.maxStrike) + ' km' : '—'}</b><span>longest strike range</span></div>
           <div><b>${c.maxSam ? fmt(c.maxSam) + ' km' : '—'}</b><span>SAM/BMD · ${c.maxAam ? fmt(c.maxAam) + ' km AAM' : '—'}</span></div>
         </div>
-        <div class="se-dombar">${Object.entries(c.domains).filter(([, n]) => n > 0).map(([k, n]) => `<i style="flex:${n} 0 0;background:${DOM_COL[k]}" title="${k}: ${n} platform types (${pct(n, dTot)}%)"></i>`).join('')}</div>
+        <div class="se-dombar">${Object.entries(c.domains).filter(([, n]) => n > 0).map(([k, n]) => `<i style="flex:${n} 0 0;background:${DOM_COL[k]}" title="${k}: ${n} platform types · ${pct(n, dTot)}%"></i>`).join('')}</div>
         <div class="se-domleg">${[['air', 'Air'], ['sea', 'Sea'], ['sub', 'Sub'], ['land', 'Land']].map(([k, lbl]) => `<span><i style="background:${DOM_COL[k]}"></i>${lbl} ${c.domains[k]}</span>`).join('')}</div>
       </div>`;
     }).join('')}</div>`;
@@ -896,11 +896,11 @@ function renderStoreHealth(el, allWorlds, activeWorlds, backupStatus, actData) {
   const totalTextAndMaps = st.full.totalBytes + (st.maps ? st.maps.totalBytes : 0) + (st.actBytes || 0);
   const largestPct = st.maxDoc ? Math.min(100, st.maxDoc.bytes / MAX_DOC_BYTES * 100) : 0;
   const mapList = st.maps && st.maps.byMap
-    ? Object.entries(st.maps.byMap).sort((a, b) => b[1].bytes - a[1].bytes).map(([k, v]) => `${k} ${fmtBytes(v.bytes)} (${v.chunks})`).join(' · ')
+    ? Object.entries(st.maps.byMap).sort((a, b) => b[1].bytes - a[1].bytes).map(([k, v]) => `${k} ${fmtBytes(v.bytes)} · ${v.chunks} ch`).join(' · ')
     : '';
 
   let h = `<div class="se-hhead"><h2>Store &amp; backup health</h2><span class="se-badge ${badgeCls}"><i></i>${esc(badgeTxt)}</span></div>`;
-  h += `<p class="stn">${esc(bkSub)}. Page JSON footprint${activeWorlds.length < allWorlds.length ? ' (filtered view)' : ''}: <b>${fmtBytes(st.scoped.totalBytes)}</b> across ${activeWorlds.reduce((a, w) => a + w.pages.length, 0)} pages${st.maps ? `; shared Redis maps: <b>${fmtBytes(st.maps.totalBytes)}</b> across ${st.maps.chunks} chunks` : ''}.</p>`;
+  h += `<p class="stn">${esc(bkSub)}. Page JSON footprint${activeWorlds.length < allWorlds.length ? ' for this world' : ''}: <b>${fmtBytes(st.scoped.totalBytes)}</b> across ${activeWorlds.reduce((a, w) => a + w.pages.length, 0)} pages${st.maps ? `; shared Redis maps: <b>${fmtBytes(st.maps.totalBytes)}</b> across ${st.maps.chunks} chunks` : ''}.</p>`;
 
   h += `<div class="se-hlgrid">
     <div class="se-gkpi"><b>${fmtBytes(st.scoped.totalBytes)}</b><span>page JSON size</span><small>avg ${fmtBytes(st.scoped.avgBytes)} / page</small></div>
@@ -913,10 +913,10 @@ function renderStoreHealth(el, allWorlds, activeWorlds, backupStatus, actData) {
     const topSized = st.scoped.sized.slice(0, 8);
     const smax = Math.max(1, topSized[0].bytes);
     h += `<div class="stc two" style="border:0;padding:0;margin:0">
-      <div><h3 style="font:650 18px/1.2 Newsreader,Georgia,serif;margin:0 0 4px">Largest pages by payload</h3><p class="stn">Serialized JSON size per page (single-doc cap: 1 MB; Upstash request cap: 10 MB).</p><div class="hb">${topSized.map(x => `<div class="hbr" data-go="${esc(x.p.w.id + '|' + x.p.id)}" role="button" tabindex="0"><span class="hbl" title="${esc(x.p.title)} (${esc(x.p.w.name)}): ${fmtBytes(x.bytes)}"><i style="background:${x.p.w.accent}"></i><span style="overflow:hidden;text-overflow:ellipsis">${esc(x.p.title)}</span></span><span class="hbt"><span class="hbf" style="width:${Math.max(0.5, x.bytes / smax * 100)}%;background:${x.p.w.accent}"></span></span><span class="hbv">${fmtBytes(x.bytes)}</span></div>`).join('')}</div></div>
-      <div><h3 style="font:650 18px/1.2 Newsreader,Georgia,serif;margin:0 0 4px">Limit headroom</h3><p class="stn">Largest page uses <b>${largestPct < 1 ? '<1' : Math.round(largestPct)}%</b> of the 1 MB single-page limit (${esc(st.maxDoc.p.title)}, ${fmtBytes(st.maxDoc.bytes)}).</p><div class="se-meter"><i style="width:${Math.max(0.5, largestPct).toFixed(1)}%"></i></div>
-      ${st.scoped.inlineImgs ? `<p class="stn" style="color:var(--acc);margin-top:10px"><b>Heads up:</b> ${st.scoped.inlineImgs} image${st.scoped.inlineImgs === 1 ? ' is' : 's are'} stored inline as base64 data URLs instead of Vercel Blob, which inflates Redis doc size.</p>` : `<p class="stn" style="margin-top:10px">All ${fmt(st.scoped.blobImgs + st.scoped.repoImgs)} images are stored cleanly outside Redis documents (0 inline base64 blobs).</p>`}
-      ${st.maps && st.maps.chunks ? `<p class="stn" style="margin-top:8px">Map layers are split into ${st.maps.chunks} chunks (${esc(mapList)}) so reads stay well under the 10 MB Upstash request ceiling.</p>` : ''}
+      <div><h3 style="font:650 18px/1.2 Newsreader,Georgia,serif;margin:0 0 4px">Largest pages by payload</h3><p class="stn">Serialized JSON size per page; single-doc cap is 1 MB and Upstash request cap is 10 MB.</p><div class="hb">${topSized.map(x => `<div class="hbr" data-go="${esc(x.p.w.id + '|' + x.p.id)}" role="button" tabindex="0"><span class="hbl" title="${esc(x.p.title)} · ${esc(x.p.w.name)}: ${fmtBytes(x.bytes)}"><i style="background:${x.p.w.accent}"></i><span style="overflow:hidden;text-overflow:ellipsis">${esc(x.p.title)}</span></span><span class="hbt"><span class="hbf" style="width:${Math.max(0.5, x.bytes / smax * 100)}%;background:${x.p.w.accent}"></span></span><span class="hbv">${fmtBytes(x.bytes)}</span></div>`).join('')}</div></div>
+      <div><h3 style="font:650 18px/1.2 Newsreader,Georgia,serif;margin:0 0 4px">Limit headroom</h3><p class="stn">Largest page uses <b>${largestPct < 1 ? '<1' : Math.round(largestPct)}%</b> of the 1 MB single-page limit: ${esc(st.maxDoc.p.title)} at ${fmtBytes(st.maxDoc.bytes)}.</p><div class="se-meter"><i style="width:${Math.max(0.5, largestPct).toFixed(1)}%"></i></div>
+      ${st.scoped.inlineImgs ? `<p class="stn" style="color:var(--acc);margin-top:10px"><b>Heads up:</b> ${st.scoped.inlineImgs} image${st.scoped.inlineImgs === 1 ? ' is' : 's are'} stored inline as base64 data URLs instead of Vercel Blob, which inflates Redis doc size.</p>` : `<p class="stn" style="margin-top:10px">All ${fmt(st.scoped.blobImgs + st.scoped.repoImgs)} images are stored cleanly outside Redis documents with 0 inline base64 blobs.</p>`}
+      ${st.maps && st.maps.chunks ? `<p class="stn" style="margin-top:8px">Map layers are split into ${st.maps.chunks} chunks — ${esc(mapList)} — so reads stay well under the 10 MB Upstash request ceiling.</p>` : ''}
       </div>
     </div>`;
   }

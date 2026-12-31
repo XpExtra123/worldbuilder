@@ -14,16 +14,19 @@ async function loadDetail() {
   let mapTotalBytes = 0;
   const byMap = {};
   if (ids.length) {
-    // STRLEN is O(1) and returns only integers, avoiding transferring multi-MB map blobs.
-    const lens = await pipe(ids.map(id => ['STRLEN', K.doc('maps/' + id)]));
-    ids.forEach((id, i) => {
-      const bytes = Number(lens[i] || 0);
-      mapTotalBytes += bytes;
-      const base = id.split('-')[0] || id;
-      const entry = byMap[base] || (byMap[base] = { bytes: 0, chunks: 0 });
-      entry.bytes += bytes;
-      entry.chunks++;
-    });
+    // STRLEN is O(1) and returns only integers, chunked to stay well under request limits.
+    for (let i = 0; i < ids.length; i += 100) {
+      const slice = ids.slice(i, i + 100);
+      const lens = await pipe(slice.map(id => ['STRLEN', K.doc('maps/' + id)]));
+      slice.forEach((id, j) => {
+        const bytes = Number(lens[j] || 0);
+        mapTotalBytes += bytes;
+        const base = id.split('-')[0] || id;
+        const entry = byMap[base] || (byMap[base] = { bytes: 0, chunks: 0 });
+        entry.bytes += bytes;
+        entry.chunks++;
+      });
+    }
   }
   return {
     trackedDocs: Number(trackedDocs || 0),

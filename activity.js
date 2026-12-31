@@ -469,7 +469,7 @@ function mount(after, W, dataP, opts = {}) {
 
   Promise.resolve(dataP).then(data => {
     if (!suite.isConnected) return;
-    if (!data || !data.pages) { el.innerHTML = '<h2>What\'s being worked on</h2><p class="stn">The writing history isn\'t available right now (it needs the shared store). Try again when you\'re online.</p>'; return; }
+    if (!data || !data.pages) { el.innerHTML = '<h2>What\'s being worked on</h2><p class="stn">The writing history isn\'t available right now because it needs the shared store. Try again when you\'re online.</p>'; return; }
     const savedGrow = LS.get('sb.growRange');
     const by = bucket(W, data);
     const st = {
@@ -558,13 +558,13 @@ function renderActivity(el, W, st) {
   const pagesTouched = lanes.reduce((a, l) => a + l.touched.size, 0);
   const newN = lanes.reduce((a, l) => a + [...l.touched.values()].filter(t => t.isNew).length, 0);
 
-  let h = `<div class="acthead"><div><h2>What's being worked on</h2><p class="stn">Net words added each page-day, by scrapbook (temporary pastes and deletions on the same day cancel out). Every bar's height is drawn to true scale with no clipping (shared scale across all scrapbooks). ${total ? `In the last ${st.range} days: <b>${fmt(total)} words added</b>${totalCut ? ` (−${fmt(totalCut)} cut, ${totalNet >= 0 ? '+' : '−'}${fmt(Math.abs(totalNet))} net)` : ''} across ${pagesTouched} page${pagesTouched === 1 ? '' : 's'}${newN ? `, ${newN} of them new` : ''}. Busiest day: <b>${esc(dayName(busiest.k))}</b> (${fmt(busiest.n)}).` : totalCut ? `In the last ${st.range} days: <b>−${fmt(totalCut)} words cut</b> across ${pagesTouched} page${pagesTouched === 1 ? '' : 's'}.` : `Nothing was written in the last ${st.range} days.`} Tap a day to see its pages.</p></div>
+  let h = `<div class="acthead"><div><h2>What's being worked on</h2><p class="stn">Net words added each page-day by scrapbook, where same-day pastes and deletions cancel out. Every bar's height is drawn to true scale across a shared axis. ${total ? `In the last ${st.range} days: <b>${fmt(total)} words added</b>${totalCut ? `, −${fmt(totalCut)} cut, ${totalNet >= 0 ? '+' : '−'}${fmt(Math.abs(totalNet))} net` : ''} across ${pagesTouched} page${pagesTouched === 1 ? '' : 's'}${newN ? `, ${newN} of them new` : ''}. Busiest day: <b>${esc(dayName(busiest.k))}</b> · ${fmt(busiest.n)}.` : totalCut ? `In the last ${st.range} days: <b>−${fmt(totalCut)} words cut</b> across ${pagesTouched} page${pagesTouched === 1 ? '' : 's'}.` : `Nothing was written in the last ${st.range} days.`} Tap a day to see its pages.</p></div>
     <div class="actr" role="group" aria-label="Time range">${RANGES.map(r => `<button data-range="${r}" aria-pressed="${r === st.range}">${r} days</button>`).join('')}</div></div>`;
   h += `<div style="--lh:${LH}px;--room:${room}px;--cg:${CG}px">`;
   for (const l of lanes) {
     const n = l.touched.size, nn = [...l.touched.values()].filter(t => t.isNew).length;
     const lsum = l.add
-      ? `+${fmt(l.add)} words${l.cut ? ` (−${fmt(l.cut)})` : ''} · ${n} page${n === 1 ? '' : 's'}${nn ? ` · ${nn} new` : ''}`
+      ? `+${fmt(l.add)} words${l.cut ? `, −${fmt(l.cut)} cut` : ''} · ${n} page${n === 1 ? '' : 's'}${nn ? ` · ${nn} new` : ''}`
       : l.cut ? `−${fmt(l.cut)} words cut · ${n} page${n === 1 ? '' : 's'}`
       : n ? `${n} page${n === 1 ? '' : 's'} edited, 0 net words` : 'nothing written';
     h += `<div class="actlane" style="--w:${l.w.accent}"><div class="actlt"><i></i><b>${esc(l.w.name)}</b><span>${lsum}</span></div><div class="actwrap"><div class="actg">`;
@@ -572,7 +572,7 @@ function renderActivity(el, W, st) {
     for (const c of l.cols) {
       const hpx = barHeight(c.add, cap, room);
       const pn = c.pages.filter(e => e.add > 0).length;
-      const label = `${dayName(c.k)}: ${c.add ? '+' + fmt(c.add) + ' words across ' + pn + ' page' + (pn === 1 ? '' : 's') + (c.cut ? ' (−' + fmt(c.cut) + ' cut)' : '') + ' in ' + l.w.name : c.cut ? '−' + fmt(c.cut) + ' words cut in ' + l.w.name : c.pages.length ? 'edits, 0 net words in ' + l.w.name : 'nothing written'}`;
+      const label = `${dayName(c.k)}: ${c.add ? '+' + fmt(c.add) + ' words across ' + pn + ' page' + (pn === 1 ? '' : 's') + (c.cut ? ', −' + fmt(c.cut) + ' cut' : '') + ' in ' + l.w.name : c.cut ? '−' + fmt(c.cut) + ' words cut in ' + l.w.name : c.pages.length ? 'edits, 0 net words in ' + l.w.name : 'nothing written'}`;
       h += `<button class="actc${c.k === st.sel ? ' sel' : ''}" data-day="${c.k}" data-lane="${esc(l.w.id)}" aria-label="${esc(label)}" title="${esc(label)}">${showN && c.add ? `<span class="actn">${short(c.add)}</span>` : ''}${hpx ? `<div class="acts" style="height:${hpx.toFixed(1)}px"></div>` : ''}</button>`;
     }
     if (!l.add && !n) h += `<span class="none">Nothing written in the last ${st.range} days</span>`;
@@ -598,12 +598,12 @@ function renderActivity(el, W, st) {
   const dmax = Math.max(1, ...groups.flatMap(g => g.rows.map(e => e.add)));
   const dayRow = (e, max) => {
     const tip = e.net === 0 && e.grossAdd > 0
-      ? `Net 0 words (+${fmt(e.grossAdd)} / −${fmt(e.grossCut)} across ${e.rounds} edits)`
+      ? `Net 0 words: +${fmt(e.grossAdd)} / −${fmt(e.grossCut)} across ${e.rounds} edits`
       : (e.p.section ? e.p.section + ' › ' : '') + e.p.title;
     return `<div class="hbr" data-go="${esc(e.w.id + '|' + e.p.id)}" role="button" tabindex="0" style="--w:${e.w.accent}"><span class="hbl" title="${esc(tip)}"><span style="overflow:hidden;text-overflow:ellipsis">${esc(e.p.title)}</span>${e.isNew ? '<span class="actnew">new</span>' : ''}</span><span class="hbt">${e.add ? `<span class="hbf" style="width:${Math.max(0.5, e.add / max * 100)}%;background:${e.w.accent}"></span>` : ''}</span><span class="hbv">${e.add ? '+' + fmt(e.add) : `<span class="acted">${e.cut ? '−' + fmt(e.cut) : 'edited'}</span>`}</span></div>`;
   };
   const topRow = (t, max) => `<div class="hbr" data-go="${esc(t.w.id + '|' + t.p.id)}" role="button" tabindex="0" style="--w:${t.w.accent}"><span class="hbl" title="${esc((t.p.section ? t.p.section + ' › ' : '') + t.p.title)}"><span style="overflow:hidden;text-overflow:ellipsis">${esc(t.p.title)}</span>${t.isNew ? '<span class="actnew">new</span>' : ''}</span><span class="hbt"><span class="hbf" style="width:${Math.max(0.5, t.net / max * 100)}%;background:${t.w.accent}"></span></span><span class="hbv">+${fmt(t.net)}</span></div>`;
-  h += `<div class="actd"><div><h3>${esc(dayName(sel, true))}</h3><p class="stn">${groups.length ? `${dayTotal ? `<b>+${fmt(dayTotal)} words</b>${dayCut ? ` (−${fmt(dayCut)} cut)` : ''} in ` : dayCut ? `<b>−${fmt(dayCut)} words cut</b> in ` : ''}${dayPages} page${dayPages === 1 ? '' : 's'}.` : 'Nothing written this day.'}</p>`;
+  h += `<div class="actd"><div><h3>${esc(dayName(sel, true))}</h3><p class="stn">${groups.length ? `${dayTotal ? `<b>+${fmt(dayTotal)} words</b>${dayCut ? `, −${fmt(dayCut)} cut` : ''} in ` : dayCut ? `<b>−${fmt(dayCut)} words cut</b> in ` : ''}${dayPages} page${dayPages === 1 ? '' : 's'}.` : 'Nothing written this day.'}</p>`;
   for (const g of groups) h += `<div class="actw"><i style="background:${g.l.w.accent}"></i>${esc(g.l.w.name)}</div><div class="hb">${g.rows.map(e => dayRow(e, dmax)).join('')}</div>`;
   h += `</div>`;
   // most worked on ranked by net words gained across the selected range
@@ -615,7 +615,7 @@ function renderActivity(el, W, st) {
   if (secs.length) {
     const smax = secs[0].add || 1;
     h += `<div class="actsec"><h3>Most active sections</h3><p class="stn">Net words added by section in the last ${st.range} days. Tap a section to open its most edited page.</p><div class="hb">${secs.map(g => {
-      const tip = `${g.w.name} › ${g.section}: +${fmt(g.add)} words across ${g.pages} page${g.pages === 1 ? '' : 's'}${g.cut ? ` (−${fmt(g.cut)} cut)` : ''}`;
+      const tip = `${g.w.name} › ${g.section}: +${fmt(g.add)} words across ${g.pages} page${g.pages === 1 ? '' : 's'}${g.cut ? `, −${fmt(g.cut)} cut` : ''}`;
       const go = g.topPage ? ` data-go="${esc(g.w.id + '|' + g.topPage.id)}" role="button" tabindex="0"` : '';
       return `<div class="hbr"${go}><span class="hbl" title="${esc(tip)}"><i style="background:${g.w.accent}"></i><span style="overflow:hidden;text-overflow:ellipsis">${esc(g.section)}</span><small>${g.pages} pg</small></span><span class="hbt"><span class="hbf" style="width:${Math.max(0.5, g.add / smax * 100)}%;background:${g.w.accent}"></span></span><span class="hbv">+${fmt(g.add)}</span></div>`;
     }).join('')}</div></div>`;
@@ -638,7 +638,7 @@ function renderCalendar(el, W, st) {
     const bg = lv ? `color-mix(in srgb,${col} ${pctMix[lv]}%,var(--card))` : 'var(--card)';
     const parts = W.length > 1 ? W.map(w => c.byW[w.id] ? `${w.name} +${fmt(c.byW[w.id])}` : '').filter(Boolean).join(', ') : '';
     const tip = c.add > 0
-      ? `${dayName(c.k)}: +${fmt(c.add)} words across ${c.pages} page${c.pages === 1 ? '' : 's'}${parts ? ` (${parts})` : ''}${c.cut ? ` · −${fmt(c.cut)} cut` : ''}`
+      ? `${dayName(c.k)}: +${fmt(c.add)} words across ${c.pages} page${c.pages === 1 ? '' : 's'}${parts ? ` · ${parts}` : ''}${c.cut ? ` · −${fmt(c.cut)} cut` : ''}`
       : c.cut > 0 ? `${dayName(c.k)}: −${fmt(c.cut)} words cut across ${c.pages} page${c.pages === 1 ? '' : 's'}`
       : c.pages > 0 ? `${dayName(c.k)}: ${c.pages} page${c.pages === 1 ? '' : 's'} edited, 0 net words`
       : `${dayName(c.k)}: nothing written`;
@@ -685,7 +685,7 @@ function renderGrowth(el, W, st) {
   const rangeBtns = GROW_RANGES.map(r => `<button data-grange="${r}" aria-pressed="${r === st.growRange}">${r ? r + ' days' : 'All'}</button>`).join('');
   const syncGap = Math.abs(endTot - s.totalNet);
 
-  let h = `<div class="acthead"><div><h2>How the project grew</h2><p class="stn">Total word count over time, stacked by scrapbook and anchored to today's live count (<b>${fmt(endTot)} words</b>). ${net > 0 ? `Net growth over ${spanLabel}: <b>+${fmt(net)} words</b>${shareNew ? ` (${shareNew}% of the whole project)` : ''}.` : net < 0 ? `Net change over ${spanLabel}: <b>−${fmt(-net)} words</b>.` : `No net word change over ${spanLabel}.`}${syncGap > 0 ? ` <span class="acted">(${fmt(syncGap)} words differ from synced history — refresh once saved)</span>` : ''}</p></div>
+  let h = `<div class="acthead"><div><h2>How the project grew</h2><p class="stn">Total word count over time, stacked by scrapbook and anchored to today's live count of <b>${fmt(endTot)} words</b>. ${net > 0 ? `Net growth over ${spanLabel}: <b>+${fmt(net)} words</b>${shareNew ? ` · ${shareNew}% of the whole project` : ''}.` : net < 0 ? `Net change over ${spanLabel}: <b>−${fmt(-net)} words</b>.` : `No net word change over ${spanLabel}.`}${syncGap > 0 ? ` <span class="acted">${fmt(syncGap)} words differ from synced history — refresh once saved</span>` : ''}</p></div>
     <div class="actr" role="group" aria-label="Growth range">${rangeBtns}</div></div>`;
   h += `<div class="agchart"><div class="agy"><span style="top:0%">${short(yMax)}</span><span style="top:50%">${short(yMax / 2)}</span><span style="top:100%">0</span></div>
     <div class="agplot">
@@ -695,7 +695,7 @@ function renderGrowth(el, W, st) {
       <div class="aghits">${ser.days.map((k, i) => {
         const parts = W.map(w => ({ n: w.name, v: ser.perWorld.get(w.id)[i] })).filter(x => x.v > 0).map(x => `${x.n}: ${fmt(x.v)}`).join(', ');
         const lbl = i === 0 ? `Before ${shortDate(ser.days[1] ?? k)}` : dayName(k);
-        return `<i title="${esc(`${lbl}: ${fmt(ser.totals[i])} total words${parts ? ' (' + parts + ')' : ''}`)}"></i>`;
+        return `<i title="${esc(`${lbl}: ${fmt(ser.totals[i])} total words${parts ? ' · ' + parts : ''}`)}"></i>`;
       }).join('')}</div>
     </div>
     <div class="agx"><span>${esc(shortDate(ser.days[1] ?? ser.days[0]))}</span>${n > 3 ? `<span>${esc(shortDate(ser.days[Math.floor((n - 1) / 2)]))}</span>` : ''}<span>Today</span></div></div>`;
@@ -719,7 +719,7 @@ function renderPace(el, W, st) {
     const etaStr = weeksLeft < 1 ? 'within a week'
       : weeksLeft < 52 ? eta.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
       : eta.getFullYear();
-    proj = `<div class="pacebox">At your recent pace of <b>${fmt(s.weeklyPace)} words/week</b> (last ${s.winDays} day${s.winDays === 1 ? '' : 's'}), you'll pass <b>${esc(nextMs[1])}</b> (${fmt(nextMs[0])} words) around <b>${esc(String(etaStr))}</b>.</div>`;
+    proj = `<div class="pacebox">At your recent pace of <b>${fmt(s.weeklyPace)} words/week</b> over the last ${s.winDays} day${s.winDays === 1 ? '' : 's'}, you'll pass <b>${esc(nextMs[1])}</b> at ${fmt(nextMs[0])} words around <b>${esc(String(etaStr))}</b>.</div>`;
   }
   const activeWeeks = s.weeks.filter(w => w.tot > 0);
   const peakWeek = s.weeks.reduce((a, w) => w.tot > (a ? a.tot : -1) ? w : a, null);
@@ -737,10 +737,10 @@ function renderPace(el, W, st) {
       <div class="agkpi"><b>${s.activeWin} of ${s.winDays}</b><span>active days</span><small>${s.winDays < 30 ? 'all tracked days' : 'in the last 30 days'}</small></div>
       <div class="agkpi"><b>${fmt(s.avgActive)}</b><span>words / active day</span><small>median ${fmt(s.medActive)}</small></div>
       <div class="agkpi"><b>${s.bigDay ? fmt(s.bigDay.n) : '0'}</b><span>biggest single day</span><small>${s.bigDay ? esc(shortDate(s.bigDay.k)) + (s.bigDay.w ? ' · ' + esc(s.bigDay.w.name) : '') : '—'}</small></div>
-      <div class="agkpi"><b>${fmt(s.newPages30)}</b><span>new pages (30d)</span><small>${fmt(s.newPagesTotal)} created in history</small></div>
+      <div class="agkpi"><b>${fmt(s.newPages30)}</b><span>new pages · 30d</span><small>${fmt(s.newPagesTotal)} created in history</small></div>
       <div class="agkpi"><b>${fmt(s.totalCut)}</b><span>net words cut</span><small>${fmt(s.totalRounds)} edits · ${s.totalAdd ? Math.round(s.totalCut / s.totalAdd * 100) : 0}% trimmed</small></div>
     </div>${proj}</div>`;
-  h += `<div><h2>Weekly output</h2><p class="stn">Net words added each week (Mon–Sun) over the last 12 weeks.${avgWk ? ` Average active week: <b>${fmt(avgWk)} words</b>.${peakWeek && peakWeek.tot ? ` Peak: <b>${fmt(peakWeek.tot)}</b> (week of ${esc(shortDate(peakWeek.start))}).` : ''}` : ''}</p>
+  h += `<div><h2>Weekly output</h2><p class="stn">Net words added each week, Mon–Sun, over the last 12 weeks.${avgWk ? ` Average active week: <b>${fmt(avgWk)} words</b>.${peakWeek && peakWeek.tot ? ` Peak: <b>${fmt(peakWeek.tot)}</b> · week of ${esc(shortDate(peakWeek.start))}.` : ''}` : ''}</p>
     ${stackedVert(s.weeks, W, {
       height: 180, barWidth: 32, gap: 4, showValues: true, peakIdx,
       labelFn: (w, i) => i === s.weeks.length - 1 ? 'Now' : (i % 3 === 0) ? shortDate(w.start) : '',
@@ -755,23 +755,23 @@ function renderWhen(el, W, st) {
   const bestDow = s.dow.reduce((bi, d, i) => d.tot > s.dow[bi].tot ? i : bi, 0);
   const bestHr = s.hrs.reduce((bi, d, i) => d.tot > s.hrs[bi].tot ? i : bi, 0);
   const blocks = [
-    ['Morning (5a–12p)', [5, 6, 7, 8, 9, 10, 11]],
-    ['Afternoon (12p–5p)', [12, 13, 14, 15, 16]],
-    ['Evening (5p–10p)', [17, 18, 19, 20, 21]],
-    ['Night (10p–5a)', [22, 23, 0, 1, 2, 3, 4]]
+    ['Morning · 5a–12p', [5, 6, 7, 8, 9, 10, 11]],
+    ['Afternoon · 12p–5p', [12, 13, 14, 15, 16]],
+    ['Evening · 5p–10p', [17, 18, 19, 20, 21]],
+    ['Night · 10p–5a', [22, 23, 0, 1, 2, 3, 4]]
   ].map(([l, hs]) => ({ l, n: hs.reduce((a, hi) => a + s.hrs[hi].tot, 0) })).sort((a, b) => b.n - a.n);
 
-  let h = `<div><h2>By day of week</h2><p class="stn">Net words added on each day of the week (your local time).${s.dow[bestDow].tot ? ` Most productive: <b>${DOW[bestDow]}</b> (${Math.round(s.dow[bestDow].tot / total * 100)}% of words).` : ''}</p>
+  let h = `<div><h2>By day of week</h2><p class="stn">Net words added on each day of the week in your local time.${s.dow[bestDow].tot ? ` Most productive: <b>${DOW[bestDow]}</b> · ${Math.round(s.dow[bestDow].tot / total * 100)}% of words.` : ''}</p>
     ${stackedVert(s.dow, W, {
       height: 158, barWidth: 42, gap: 6, showValues: true, peakIdx: s.dow[bestDow].tot ? bestDow : -1,
       labelFn: (_, i) => DOW[i],
-      titleFn: (d, i) => `${DOW[i]}: ${fmt(d.tot)} words (${Math.round(d.tot / total * 100)}%)`
+      titleFn: (d, i) => `${DOW[i]}: ${fmt(d.tot)} words · ${Math.round(d.tot / total * 100)}%`
     })}</div>`;
-  h += `<div><h2>By time of day</h2><p class="stn">When net words get written, hour by hour (your local time).${s.hrs[bestHr].tot ? ` Peak hour: <b>${hourLabel(bestHr)}</b> (${fmt(s.hrs[bestHr].tot)} words) · busiest stretch: <b>${blocks[0].l}</b> (${Math.round(blocks[0].n / total * 100)}%).` : ''}</p>
+  h += `<div><h2>By time of day</h2><p class="stn">When net words get written, hour by hour in your local time.${s.hrs[bestHr].tot ? ` Peak hour: <b>${hourLabel(bestHr)}</b> · ${fmt(s.hrs[bestHr].tot)} words · busiest stretch: <b>${blocks[0].l}</b> · ${Math.round(blocks[0].n / total * 100)}%.` : ''}</p>
     ${stackedVert(s.hrs, W, {
       height: 158, barWidth: 16, gap: 2, showValues: false, peakIdx: s.hrs[bestHr].tot ? bestHr : -1,
       labelFn: (_, i) => (i === 0 || i === 6 || i === 12 || i === 18 || i === 23) ? hourLabel(i) : '',
-      titleFn: (d, i) => `${hourLabel(i)}–${hourLabel((i + 1) % 24)}: ${fmt(d.tot)} words (${Math.round(d.tot / total * 100)}%)`
+      titleFn: (d, i) => `${hourLabel(i)}–${hourLabel((i + 1) % 24)}: ${fmt(d.tot)} words · ${Math.round(d.tot / total * 100)}%`
     })}</div>`;
   el.innerHTML = h;
 }
@@ -782,9 +782,9 @@ function renderRevisions(el, W, st) {
   const maxCut = Math.max(1, ...s.biggestCuts.map(e => e.cut));
   const row = (e, val, max, valTxt, tip) => `<div class="hbr" data-go="${esc(e.w.id + '|' + e.p.id)}" role="button" tabindex="0"><span class="hbl" title="${esc(tip)}"><i style="background:${e.w.accent}"></i><span style="overflow:hidden;text-overflow:ellipsis">${esc(e.p.title)}</span></span><span class="hbt"><span class="hbf" style="width:${Math.max(0.5, val / max * 100)}%;background:${e.w.accent}"></span></span><span class="hbv">${valTxt}</span></div>`;
 
-  let h = `<div><h2>Most revised pages</h2><p class="stn">Pages touched across the most editing rounds (10+ min sessions).</p>
-    ${s.mostEdited.length ? `<div class="hb">${s.mostEdited.map(e => row(e, e.rounds, maxEd, `${e.rounds} edit${e.rounds === 1 ? '' : 's'}`, `${e.p.title}: ${e.rounds} edits (${e.net >= 0 ? '+' : '−'}${fmt(Math.abs(e.net))} net words)`)).join('')}</div>` : '<p class="stn">No revision history yet.</p>'}</div>`;
-  h += `<div><h2>Biggest rewrites</h2><p class="stn">Pages with the most net words cut across editing days (same-day undo excluded).</p>
+  let h = `<div><h2>Most revised pages</h2><p class="stn">Pages touched across the most 10+ min editing sessions.</p>
+    ${s.mostEdited.length ? `<div class="hb">${s.mostEdited.map(e => row(e, e.rounds, maxEd, `${e.rounds} edit${e.rounds === 1 ? '' : 's'}`, `${e.p.title}: ${e.rounds} edits · ${e.net >= 0 ? '+' : '−'}${fmt(Math.abs(e.net))} net words`)).join('')}</div>` : '<p class="stn">No revision history yet.</p>'}</div>`;
+  h += `<div><h2>Biggest rewrites</h2><p class="stn">Pages with the most net words cut across editing days, excluding same-day undo.</p>
     ${s.biggestCuts.length ? `<div class="hb">${s.biggestCuts.map(e => row(e, e.cut, maxCut, `−${fmt(e.cut)}`, `${e.p.title}: −${fmt(e.cut)} net words cut across ${e.rounds} edits`)).join('')}</div>` : '<p class="stn">No net cuts recorded yet — only additions so far.</p>'}</div>`;
   el.innerHTML = h;
 }
