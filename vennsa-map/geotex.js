@@ -146,7 +146,7 @@
       if (targetGl) gl = targetGl;
       if (loading || !gl) return;
       loading = true;
-      const bust = '?v=4';
+      const bust = '?v=5';
       try {
         const r = await fetch(base + 'manifest.json' + bust);
         if (r.ok) manifest = await r.json();

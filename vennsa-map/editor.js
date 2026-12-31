@@ -820,7 +820,7 @@
       } finally { exporting = oldExp; }
     }
     const E = S.env || defaultEnv(), az = E.sunAz * Math.PI / 180, alt = E.sunAlt * Math.PI / 180;
-    mesh3d.draw(w, h, { W, H, tEnv, tSdf, tVol, sun: [Math.cos(alt) * Math.sin(az), -Math.cos(alt) * Math.cos(az), Math.sin(alt)] });
+    mesh3d.draw(w, h, { W, H, HX, HY, tEnv, tSdf, tVol, sun: [Math.cos(alt) * Math.sin(az), -Math.cos(alt) * Math.cos(az), Math.sin(alt)] });
   }
   function updateBar3D() {
     const bar = $('#bar3d'); if (!bar) return;

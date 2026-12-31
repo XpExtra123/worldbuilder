@@ -88,16 +88,15 @@ vec3 gnd(vec2 p){vec2 i=floor(p),f=p-i;ivec2 I=ivec2(i);vec2 u=f*f*f*(f*(f*6.-15
   float va=dot(ga,f),vb=dot(gb,f-vec2(1.,0.)),vc=dot(gc,f-vec2(0.,1.)),vd=dot(gd,f-1.),k=va-vb-vc+vd;
   return vec3(va+u.x*(vb-va)+u.y*(vc-va)+u.x*u.y*k,ga+u.x*(gb-ga)+u.y*(gc-ga)+u.x*u.y*(ga-gb-gc+gd)+du*(u.yx*k+vec2(vb,vc)-va));}
 
-/* ---------- Seamless Local-Coordinate Hexagonal Tiling (Heitz & Neyret / IQ) ----------
-   Each hex vertex samples strictly inside [0.02, 0.98]^2 of the real-world tile (ZERO GL_REPEAT wrap seams!)
-   with C1-continuous symmetric Hermite blending (ZERO triangle-edge cuts!) and variance preservation so
-   overlap regions stay crisp and photorealistic at every zoom level (0.15x..4500x). */
+/* ---------- Seamless Stochastic Hexagonal Tiling (Heitz & Neyret / IQ) ----------
+   Because every real-world atlas tile is torus-seamless on [0,1]^2, each hex vertex picks a FULL random
+   offset in [0,1]^2 + random rotation/mirror/scale with symmetric C1 Hermite blending & variance preservation
+   -> ZERO wrap seams, ZERO triangle-edge cuts, and ZERO kaleidoscope polka-dot repetition at any zoom! */
 vec3 hexColor(sampler2DArray T,float layer,vec2 p,float invScale,float pc){
   vec2 uv=p*invScale;
   vec2 dx=vec2(pc*invScale,0.),dy=vec2(0.,-pc*invScale);
   const mat2 M=mat2(1.,0.,-.57735027,1.15470054);
-  const mat2 invM=mat2(1.,0.,.5,.86602540);
-  vec2 s=M*uv,i=floor(s),f=fract(s);
+  vec2 s=M*(uv*1.7320508),i=floor(s),f=fract(s);
   vec2 v1,v2,v3;vec3 w;
   if(f.x+f.y<1.){v1=i;v2=i+vec2(1.,0.);v3=i+vec2(0.,1.);w=vec3(1.-f.x-f.y,f.x,f.y);}
   else{v1=i+vec2(1.,1.);v2=i+vec2(1.,0.);v3=i+vec2(0.,1.);w=vec3(f.x+f.y-1.,1.-f.y,1.-f.x);}
@@ -109,29 +108,26 @@ vec3 hexColor(sampler2DArray T,float layer,vec2 p,float invScale,float pc){
   for(int k=0;k<n3;k++){
     if(ws[k]<.002)continue;
     ivec2 iv=ivec2(vs[k]);
-    vec2 d=uv-invM*vs[k];
-    vec2 off=(vec2(h21(iv+ivec2(17,53)),h21(iv+ivec2(97,131)))-.5)*.12;
+    vec2 off=vec2(h21(iv+ivec2(17,53)),h21(iv+ivec2(97,131)));
     float ang=h21(iv+ivec2(211,307))*6.2831853,ca=cos(ang),sa=sin(ang);
     float flip=h21(iv+ivec2(379,419))>.5?-1.:1.;
-    float sc=.41*(.88+.14*h21(iv+ivec2(503,541)));
+    float sc=.88+.24*h21(iv+ivec2(503,541));
     mat2 rot=mat2(ca,sa,-sa,ca);
-    vec2 tu=vec2(.5)+off+rot*(vec2(d.x*flip,d.y)*sc);
+    vec2 tu=off+rot*(vec2(uv.x*flip,uv.y)*sc);
     vec2 gdx=rot*(vec2(dx.x*flip,dx.y)*sc),gdy=rot*(vec2(dy.x*flip,dy.y)*sc);
     c+=ws[k]*textureGrad(T,vec3(tu,layer),gdx,gdy).rgb;
   }
-  /* Variance-preserving contrast compensation across hex overlap zones */
   vec3 avg=textureLod(T,vec3(.5,.5,layer),9.).rgb;
   c=avg+(c-avg)*min(1.32,inversesqrt(max(dot(w,w),.2)));
   return clamp(c,0.,1.);
 }
-/* Same seamless local-coordinate hex-tiling for real SRTM DEM normal+height maps, transforming tangent slopes
+/* Same seamless hex-tiling for real SRTM DEM normal+height maps, transforming tangent slopes
    strictly back into world space via diag(flip, 1) * rot^T so ridges catch the exact global sun azimuth. */
 vec3 hexDem(float layer,vec2 p,float invScale,float pc){
   vec2 uv=p*invScale;
   vec2 dx=vec2(pc*invScale,0.),dy=vec2(0.,-pc*invScale);
   const mat2 M=mat2(1.,0.,-.57735027,1.15470054);
-  const mat2 invM=mat2(1.,0.,.5,.86602540);
-  vec2 s=M*uv,i=floor(s),f=fract(s);
+  vec2 s=M*(uv*1.7320508),i=floor(s),f=fract(s);
   vec2 v1,v2,v3;vec3 w;
   if(f.x+f.y<1.){v1=i;v2=i+vec2(1.,0.);v3=i+vec2(0.,1.);w=vec3(1.-f.x-f.y,f.x,f.y);}
   else{v1=i+vec2(1.,1.);v2=i+vec2(1.,0.);v3=i+vec2(0.,1.);w=vec3(f.x+f.y-1.,1.-f.y,1.-f.x);}
@@ -143,13 +139,12 @@ vec3 hexDem(float layer,vec2 p,float invScale,float pc){
   for(int k=0;k<n3;k++){
     if(ws[k]<.002)continue;
     ivec2 iv=ivec2(vs[k]);
-    vec2 d=uv-invM*vs[k];
-    vec2 off=(vec2(h21(iv+ivec2(17,53)),h21(iv+ivec2(97,131)))-.5)*.12;
+    vec2 off=vec2(h21(iv+ivec2(17,53)),h21(iv+ivec2(97,131)));
     float ang=h21(iv+ivec2(211,307))*6.2831853,ca=cos(ang),sa=sin(ang);
     float flip=h21(iv+ivec2(379,419))>.5?-1.:1.;
-    float sc=.41*(.88+.14*h21(iv+ivec2(503,541)));
+    float sc=.88+.24*h21(iv+ivec2(503,541));
     mat2 rot=mat2(ca,sa,-sa,ca),rotT=mat2(ca,-sa,sa,ca);
-    vec2 tu=vec2(.5)+off+rot*(vec2(d.x*flip,d.y)*sc);
+    vec2 tu=off+rot*(vec2(uv.x*flip,uv.y)*sc);
     vec2 gdx=rot*(vec2(dx.x*flip,dx.y)*sc),gdy=rot*(vec2(dy.x*flip,dy.y)*sc);
     vec3 dm=textureGrad(uGeoDem,vec3(tu,layer),gdx,gdy).rgb;
     vec2 nw=rotT*(dm.rg*2.-1.);nw.x*=flip;
@@ -159,7 +154,7 @@ vec3 hexDem(float layer,vec2 p,float invScale,float pc){
   return vec3(nSum,hSum);
 }
 
-/* Sample a terrain ID across Macro (orbital ~45km), Meso (regional ~9.6km), and Micro (aerial ~1.3km) real satellite atlases + real SRTM DEM */
+/* Sample a terrain ID across Macro (orbital ~45km), Meso (regional ~10km), and Micro (aerial ~1.6km) real satellite atlases + real SRTM DEM */
 vec3 sampleGeo(int tid,vec2 p,float pc,out vec2 dSlope,out float dH,out float dWeight){
   vec4 meta=texelFetch(uPal,ivec2(tid,7),0);
   float lay=floor(meta.r*255.+.5);
@@ -167,24 +162,21 @@ vec3 sampleGeo(int tid,vec2 p,float pc,out vec2 dSlope,out float dH,out float dW
   dWeight=meta.b;
   float expGain=.72+meta.a*1.15;
 
-  /* True physical scaling matched to Vennsa cell size (~0.713 km/cell) -> zero wrap seams or crowding */
-  vec3 mac=hexColor(uGeoMacro,lay,p,1./32.,pc);
+  vec3 mac=hexColor(uGeoMacro,lay,p,1./64.,pc);
   vec3 col=mac;
   float wMeso=uGeoReady.y*smoothstep(.32,.06,pc);
   if(wMeso>.005){
-    vec3 mes=hexColor(uGeoMeso,lay,p,1./6.8,pc);
+    vec3 mes=hexColor(uGeoMeso,lay,p,1./14.,pc);
     col=mix(col,mes,wMeso);
   }
   float wMicro=uGeoReady.z*smoothstep(.040,.0065,pc);
   if(wMicro>.005){
-    vec3 mic=hexColor(uGeoMicro,lay,p,1./.90,pc);
-    /* keep subtle macro tone variation even at tree-top zoom so regions never feel flat */
+    vec3 mic=hexColor(uGeoMicro,lay,p,1./2.2,pc);
     float mL=max(dot(mac,vec3(.3,.59,.11)),.06);
     vec3 rhythm=mix(vec3(1.),clamp(mac/mL,vec3(.80),vec3(1.22)),.18);
     col=mix(col,mic*rhythm,wMicro);
   }
 
-  /* Gentle daylight exposure balance + optional custom user-terrain tint */
   col=pow(max(col,vec3(0.)),vec3(.92))*expGain;
   if(customTint>.02){
     vec3 palC=texelFetch(uPal,ivec2(tid,0),0).rgb;
@@ -194,11 +186,11 @@ vec3 sampleGeo(int tid,vec2 p,float pc,out vec2 dSlope,out float dH,out float dW
 
   dSlope=vec2(0.);dH=.5;
   if(uGeoReady.w>.5&&dWeight>.01){
-    vec3 dm=hexDem(lay,p,1./28.,pc);
+    vec3 dm=hexDem(lay,p,1./54.,pc);
     dSlope=dm.xy;dH=dm.z;
     float wFine=smoothstep(.36,.035,pc);
     if(wFine>.01){
-      vec3 df=hexDem(lay,p,1./6.8,pc);
+      vec3 df=hexDem(lay,p,1./13.5,pc);
       dSlope=mix(dSlope,dSlope*.55+df.xy*.75,wFine);
       dH=mix(dH,dH*.6+df.z*.4,wFine);
     }
@@ -341,7 +333,7 @@ vec3 landCol(vec2 p,float pc,float s){
       float snN=fbm(p/6.,pc/6.,3);
       float k=clamp(smoothstep(.12,.70,snow+(snN-.5)*.28+(demH-.5)*.16-smoothstep(.7,2.4,sl)*.40),0.,1.)*(1.-water);
       if(sat){
-        vec3 snCol=uGeoReady.x>.5?hexColor(uGeoMacro,26.,p,1./22.,pc)*1.18:vec3(.91,.935,.965);
+        vec3 snCol=uGeoReady.x>.5?hexColor(uGeoMacro,26.,p,1./42.,pc)*1.18:vec3(.91,.935,.965);
         c=mix(c,clamp(snCol,vec3(.75),vec3(.98)),k*(.90-.45*can-.3*urb));
       }else if(uViewMode<3.5)c=mix(c,vec3(.94,.97,.99),k*.6);
     }
@@ -363,8 +355,8 @@ vec3 landCol(vec2 p,float pc,float s){
       float b=(1.-smoothstep(.02,.085+.045*bN,s))*(1.-smoothstep(.75,1.65,sl))*(1.-urb*.8);
       if(b>.01){
         vec3 bCol=vec3(.76,.70,.57);
-        if(uGeoReady.y>.5)bCol=hexColor(uGeoMeso,6.,p,1./4.,pc)*1.12;
-        else if(uGeoReady.x>.5)bCol=hexColor(uGeoMacro,6.,p,1./4.,pc)*1.12;
+        if(uGeoReady.y>.5)bCol=hexColor(uGeoMeso,6.,p,1./8.,pc)*1.12;
+        else if(uGeoReady.x>.5)bCol=hexColor(uGeoMacro,6.,p,1./8.,pc)*1.12;
         c=mix(c,bCol,b*.62*(1.-water));
       }
     }
@@ -372,7 +364,7 @@ vec3 landCol(vec2 p,float pc,float s){
   float contStr=(topo?.8:uStyle.y)*lay;
   if(contStr>.01){float stepH=.45,df=max(sl*pc,1e-4);vec2 q=vec2(h/stepH,h/(stepH*5.)),fr=fract(q),w=df/vec2(stepH,stepH*5.);vec2 ln=1.-smoothstep(vec2(0.),w*vec2(1.2,1.7),min(fr,1.-fr));ln*=1.-smoothstep(.2,.6,w);c=mix(c,vec3(.32,.26,.20),max(ln.x*.26,ln.y*.6)*contStr);}
   float away;int pv=vote(p,away);
-  if(uFlags.y>.5&&pv>0){vec3 q=texelFetch(uPal,ivec2(pv,6),0).rgb;const vec3 Y=vec3(.3,.59,.11);if(sat)q=mix(q*dot(c,Y)/max(dot(q,Y),.08),q,.22);c=mix(c,q,uFlags.z*(1.-.8*town));}
+  if(uFlags.y>.5&&pv>0){vec3 q=texelFetch(uPal,ivec2(pv,6),0).rgb;if(sat){float rs=clamp(gShade,.68,1.22);q=clamp(q*mix(.90,rs,.60),0.,1.);}c=mix(c,q,clamp(uFlags.z*1.25,0.,.92)*(1.-.75*town));}
   if(uFlags.w>.5)c=mix(c,uViewMode>.5&&uViewMode<1.5||uViewMode>2.5?vec3(.25,.28,.32):vec3(1.),.68*(1.-smoothstep(uBorderPx*.5-.5,uBorderPx*.5+.6,away/pc)));
   if(uStyle.w>.5){
     if(uStyle.w<1.5)c=mix(c,env.r<0.?mix(vec3(.2,.45,.8),vec3(.92,.92,.88),env.r+1.):mix(vec3(.92,.92,.88),vec3(.82,.28,.2),env.r),.48);

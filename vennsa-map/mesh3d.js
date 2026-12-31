@@ -39,6 +39,7 @@ in vec2 aGrid;
 uniform mat4 uMVP;
 uniform vec4 uRect; /* x0, y0, w, h in map cells */
 uniform vec2 uMap;
+uniform vec2 uInset; /* HX, HY inset boundary (Harper Island) */
 uniform float uExag;
 uniform sampler2D uEnv;
 uniform sampler2D uSdf;
@@ -66,10 +67,12 @@ void main() {
   float landMask = smoothstep(-0.35, 0.45, sdf);
   float ev = evAt(muv);
   vec2 vol = textureLod(uVol, muv, 0.0).rg;
-  float hv = (2.0 + 10.0 * vol.y) * vol.x * sqrt(vol.x + 1e-4) * 0.07;
-  float h = max(0.0, ev) * 1.0 + max(0.0, ev) * ev * 0.55 + hv;
-  /* slight depression below sea level for bathymetry */
-  float z = mix(-0.006 * clamp(-sdf * 0.2, 0.0, 1.0), (0.003 + h * 0.062 * uExag), landMask);
+  float hv = (2.0 + 10.0 * vol.y) * vol.x * sqrt(vol.x + 1e-4) * 0.055;
+  float h = max(0.0, ev) * 0.92 + max(0.0, ev) * ev * 0.35 + hv;
+  /* Scale vertical height proportionally to real geographic span & Harper Island inset scale (KMH/KMM ~ 0.35) */
+  float spanScale = clamp(span / 520.0, 0.34, 1.10);
+  float insetScale = (uInset.x > 0.5 && mp.x < uInset.x && mp.y >= uInset.y) ? 0.32 : 1.0;
+  float z = mix(-0.005 * clamp(-sdf * 0.2, 0.0, 1.0), (0.002 + h * 0.058 * uExag * spanScale * insetScale), landMask);
   /* normalize XY around patch center to [-1, 1] world units */
   vec3 world = vec3((mp.x - (uRect.x + uRect.z * 0.5)) / span * 2.0, z, (mp.y - (uRect.y + uRect.w * 0.5)) / span * 2.0);
   vElev = h * landMask;
@@ -117,12 +120,11 @@ void main() {
     col = mix(col, col + vec3(0.05, 0.08, 0.11), smoothstep(1.2, 4.5, vDist) * 0.35);
   }
 
-  /* atmospheric perspective haze + soft radial ocean edge fade toward the horizon */
-  float fog = (1.0 - exp(-max(0.0, vDist - 1.35) * 0.28 * uHaze));
-  fog = clamp(fog * (1.0 - clamp(vElev * 0.35, 0.0, 0.45)), 0.0, 0.78);
-  float edgeFade = smoothstep(0.41, 0.50, max(abs(vUV.x - 0.5), abs(vUV.y - 0.5))) * vSea;
+  /* atmospheric perspective haze + smooth sea-edge blend into deep horizon */
+  float fog = (1.0 - exp(-max(0.0, vDist - 1.45) * 0.26 * uHaze));
+  fog = clamp(fog * (1.0 - clamp(vElev * 0.35, 0.0, 0.45)), 0.0, 0.72);
   vec3 hazeCol = vec3(0.68, 0.80, 0.91);
-  col = mix(col, hazeCol, max(fog, edgeFade * 0.92));
+  col = mix(col, hazeCol, fog);
   o = vec4(col, 1.0);
 }`;
 
@@ -256,6 +258,7 @@ void main() {
       gl.uniformMatrix4fv(pMesh.u.uMVP, false, MVP);
       gl.uniform4f(pMesh.u.uRect, rect[0], rect[1], rect[2], rect[3]);
       gl.uniform2f(pMesh.u.uMap, env.W, env.H);
+      gl.uniform2f(pMesh.u.uInset, env.HX || 0, env.HY || 0);
       gl.uniform1f(pMesh.u.uExag, cam.exag);
       gl.uniform1f(pMesh.u.uHaze, cam.haze);
       gl.uniform3f(pMesh.u.uSunDir, env.sun[0], env.sun[1], env.sun[2]);

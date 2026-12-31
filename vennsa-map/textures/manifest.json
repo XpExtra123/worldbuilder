@@ -29,15 +29,15 @@
       "id": 1,
       "key": "grass",
       "label": "Temperate Grassland",
-      "loc": "Southland Green Pastures, NZ",
-      "lat": -45.82,
-      "lon": 168.42,
+      "loc": "Konza Tallgrass Prairie, KS",
+      "lat": 39.09,
+      "lon": -96.59,
       "col": 1,
       "row": 0,
       "mean": [
-        35,
-        55,
-        27
+        44,
+        62,
+        35
       ],
       "source": "Sentinel-2 Cloudless / Esri World Imagery / AWS SRTM DEM"
     },
@@ -461,14 +461,14 @@
       "id": 28,
       "key": "woodland",
       "label": "Temperate Woodland",
-      "loc": "Blue Ridge Woodland, VA",
-      "lat": 38.52,
-      "lon": -78.42,
+      "loc": "Great Smoky Mts Canopy, TN",
+      "lat": 35.61,
+      "lon": -83.48,
       "col": 4,
       "row": 4,
       "mean": [
-        23,
-        42,
+        18,
+        40,
         21
       ],
       "source": "Sentinel-2 Cloudless / Esri World Imagery / AWS SRTM DEM"
