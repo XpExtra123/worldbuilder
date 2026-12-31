@@ -333,16 +333,18 @@ a.statsbtn{text-decoration:none}.statsbtn:hover{background:var(--hover)}.statsbt
 @media(max-width:600px){.donuts{flex-wrap:nowrap;gap:4px}.donuts figcaption{font-size:12px;text-align:center}}
 .dn1{font:650 26px Newsreader,Georgia,serif;fill:var(--ink)}.dn2{font:13px Inter,sans-serif;fill:var(--mute)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;margin-top:8px;font-size:13.5px}
-.legend i,.hbl i,.mxh i,.stubs i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;flex:none}
+.legend i,.hbl i,.mxh i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;flex:none}
 .tm{position:relative;height:clamp(260px,42vw,440px);border-radius:10px;overflow:hidden;background:var(--card)}
 .tmb{position:absolute;box-shadow:inset 0 0 0 1px var(--bg);padding:6px 8px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35)}
 .tmb b{font-size:13px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tmb span{font-size:12px;opacity:.9}
 .tmw{position:absolute;box-shadow:inset 0 0 0 3px var(--bg);pointer-events:none}
 .tmw span{position:absolute;left:8px;top:6px;font:650 15px/1 Newsreader,Georgia,serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.45)}
 .hb{display:flex;flex-direction:column;gap:7px}
-.hb.hb2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 28px}
-@media(max-width:860px){.hb.hb2{grid-template-columns:minmax(0,1fr)}}
+.hb.hb2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:8px 28px}
 .hbr{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr) auto;align-items:center;gap:10px;font-size:13.5px}
+.hb.hb2 .hbr{grid-template-columns:minmax(0,54%) minmax(0,1fr) auto;gap:8px}
+.hb.hb2 .hbv{min-width:2.6em}
+.entm{color:var(--mute);font-size:11.5px;margin-left:6px;flex:none}
 .hbr[data-go]{cursor:pointer;border-radius:6px}.hbr[data-go]:hover .hbl{color:var(--acc)}
 .hbl{display:flex;align-items:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .hbt{height:14px;background:var(--card);border-radius:4px;overflow:hidden}.hbf{display:block;height:100%;border-radius:4px}
@@ -367,11 +369,6 @@ a.statsbtn{text-decoration:none}.statsbtn:hover{background:var(--hover)}.statsbt
 .hm{display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-auto-columns:1fr;gap:3px}
 .hm span{aspect-ratio:1;border-radius:3px;border:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 .hmax{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:6px}
-.stubs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:8px}
-.stubs button{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:0 2px;text-align:left;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:9px 12px;cursor:pointer}
-.stubs button:hover{border-color:var(--acc)}
-.stubs span{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.stubs small{grid-column:2;color:var(--mute);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .empty{max-width:520px;margin:12vh auto;padding:0 24px;text-align:center}
 .empty h1{font:650 40px/1.1 Newsreader,Georgia,serif;margin:0 0 10px}
 .empty p{color:var(--mute);margin:0 0 24px}
@@ -532,7 +529,6 @@ a.statsbtn{text-decoration:none}.statsbtn:hover{background:var(--hover)}.statsbt
 <script src="https://cdn.jsdelivr.net/npm/turndown@7.2.0/dist/turndown.js"></script>
 <script src="/charts.js"></script>
 <script src="/activity.js"></script>
-<script src="/stats-extra.js"></script>
 <div class="drophint" id="drophint"></div>
 <script>
 {
@@ -2293,7 +2289,96 @@ let statsWorld = LS.get('sb.statsWorld') || 'all';
 let statsCtx = null;
 const STOP = new Set('a an the and or but if then else of to in on at by for with from as is are was were be been being it its this that these those there their they them he she his her we our you your i me my not no yes do does did done so such than too very can could will would shall should may might must have has had having into over under about after before between through during above below up down out off again further once here when where why how all any both each few more most other some own same just also only per via vs etc which who whom whose what while until because nor than s t one two three new used use including include includes like many much well'.split(' '));
 const NOVEL = 90000; // a typical 300-page novel
-const NOTNAME = new Set('class million billion bln mln trillion tln circa seats fighter fighters total type block mark units unit squadron battalion aircraft present former current active inactive planned retired notes note details party term'.split(' '));
+const ENT_CONN = new Set(['of', 'the', 'and', 'for', 'in', 'de', 'del', 'la', 'al', 'on', 'to', '&']);
+const ENT_SKIP = new Set((
+  'january february march april may june july august september october november december ' +
+  'monday tuesday wednesday thursday friday saturday sunday ' +
+  'class million billion bln mln trillion tln circa seats fighter fighters total type block mark ' +
+  'units unit squadron battalion aircraft frigates frigate destroyers destroyer submarines submarine carriers carrier corvettes corvette cruisers cruiser present former current active inactive planned retired ' +
+  'notes note details party term summary overview table figure section chapter status source ' +
+  'article bill minister cabinet president vice chairman director member members speaker ' +
+  'population economy military government defense defence budget fleet force command navy army air ' +
+  'national major global international strategic modern domestic foreign local regional federal ' +
+  'royal republic state states province provinces city cities island islands sea ocean north south east west ' +
+  'gdp usd eur gbp jpy mw gw kw twh mwh kwh km nmi nm sq mi kg kt mph fps utc gmt pdf url html css api csv json ' +
+  'etc vs no id tbd tba todo am pm ad bc bce ce ii iii iv vi vii viii ix xi xii ' +
+  'aesa vls sam asw ashm ew isr uav uuv usv xluuv lpd ddg ffg ssn ssbn cv cvn icbm slbm lacm aam arm hgv bmd ' +
+  'sar cod aew awacs sead cca catobar emcat pwr leu heu itar mda cms hq ' +
+  'however although therefore furthermore meanwhile moreover despite during within across while since until because ' +
+  'unlike instead beyond beneath alongside throughout whereas nevertheless consequently additionally specifically notably primarily largely'
+).split(' '));
+const ENT_TRIM = new Set(['class', 'type', 'mark', 'block', 'article', 'section', 'chapter', 'table', 'figure', 'total', 'major', 'top', 'former', 'current', 'present', 'active']);
+const ENT_SKIP_PHRASE = new Set([
+  'world war', 'cold war', 'air force', 'special forces', 'active duty', 'prime minister',
+  'chief of staff', 'armed forces', 'defense budget', 'defence budget', 'gdp per capita',
+  'fiscal year', 'gross domestic product', 'ballistic missile', 'cruise missile',
+  'air defense', 'air defence', 'electronic warfare', 'surface to air', 'anti ship',
+  'key features', 'strategic mandate', 'force structure', 'national identity',
+  'economy and industry', 'governance and politics', 'military power', 'decade snapshots',
+  'class frigates', 'class destroyers', 'class submarines', 'class carriers', 'class corvettes'
+]);
+function extractEntities(pages, limit = 18) {
+  const lowerSeen = Object.create(null);
+  const TOKEN_RE = /[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9'’\-]*/g;
+  for (const p of pages) for (const line of (p.a && p.a.lines) || []) for (const m of line.matchAll(TOKEN_RE)) {
+    const raw = m[0].replace(/[-’']+$/, '').replace(/[’']s$/, '');
+    if (/^[a-zà-ÿ]/.test(raw)) { const low = raw.toLowerCase(); lowerSeen[low] = (lowerSeen[low] || 0) + 1; }
+  }
+  const isCapWord = t => /^[A-ZÀ-Ý][a-zà-ÿ]{1,}(?:-[A-Za-zÀ-ÿ0-9]+)*$/.test(t);
+  const isCode = t => /^[A-Z]{2,6}(?:-\d+[A-Za-z0-9]*)?$/.test(t) || /^[A-Z]{1,4}-\d+[A-Za-z0-9]*$/.test(t) || /^[A-Z][a-z]+-[A-Z][A-Za-z0-9]*$/.test(t);
+  const isEnt = t => isCapWord(t) || isCode(t);
+  const map = new Map();
+  const addHit = (phrase, p, isSingle, code) => {
+    const clean = phrase.replace(/^The\s+/, '').trim();
+    if (!clean || clean.length < 2) return;
+    const low = clean.toLowerCase();
+    if (isSingle) {
+      if (STOP.has(low) || ENT_SKIP.has(low) || /^\d+$/.test(clean) || (!code && clean.length < 3)) return;
+    } else {
+      if (ENT_SKIP_PHRASE.has(low)) return;
+      if (clean.split(/\s+/).every(w => STOP.has(w.toLowerCase()) || ENT_SKIP.has(w.toLowerCase()) || ENT_CONN.has(w.toLowerCase()))) return;
+    }
+    let e = map.get(low);
+    if (!e) map.set(low, e = { name: clean, count: 0, pages: new Set(), byWorld: Object.create(null), isSingle, code });
+    else if (clean.length > e.name.length) e.name = clean;
+    e.count++; e.pages.add(p.w.id + '|' + p.id); e.byWorld[p.w.id] = (e.byWorld[p.w.id] || 0) + 1;
+  };
+  for (const p of pages) for (const line of (p.a && p.a.lines) || []) {
+    const toks = [];
+    for (const m of line.matchAll(TOKEN_RE)) {
+      const raw = m[0].replace(/[-’']+$/, '').replace(/[’']s$/, '');
+      if (raw) toks.push({ raw, start: m.index, end: m.index + m[0].length });
+    }
+    for (let i = 0; i < toks.length;) {
+      const t = toks[i], before = line.slice(0, t.start), atStart = i === 0 || /[.!?]\s+$/.test(before);
+      if (!isEnt(t.raw) || /[–—\-\/]\s*$/.test(before)) { i++; continue; }
+      let j = i; const parts = [t.raw];
+      while (j + 1 < toks.length) {
+        if (!/^\s+$/.test(line.slice(toks[j].end, toks[j + 1].start))) break;
+        const nxt = toks[j + 1].raw;
+        if (isEnt(nxt)) { parts.push(nxt); j++; }
+        else if (ENT_CONN.has(nxt.toLowerCase()) && j + 2 < toks.length && /^\s+$/.test(line.slice(toks[j + 1].end, toks[j + 2].start)) && isEnt(toks[j + 2].raw)) { parts.push(nxt, toks[j + 2].raw); j += 2; }
+        else break;
+      }
+      const after = line.slice(toks[j].end);
+      if (!(/^\s*:/.test(after) && i === 0 && parts.length <= 3)) {
+        if (parts.length > 1) {
+          const fl = parts[0].toLowerCase();
+          if (atStart && (STOP.has(fl) || ENT_SKIP.has(fl) || (lowerSeen[fl] || 0) >= 8)) parts.shift();
+          while (parts.length && (ENT_CONN.has(parts[0].toLowerCase()) || ENT_TRIM.has(parts[0].toLowerCase()))) parts.shift();
+          while (parts.length && (ENT_CONN.has(parts[parts.length - 1].toLowerCase()) || ENT_TRIM.has(parts[parts.length - 1].toLowerCase()))) parts.pop();
+          if (parts.length > 1 && parts.length <= 6) addHit(parts.join(' '), p, false, false);
+          else if (parts.length === 1 && (isCode(parts[0]) || !atStart)) addHit(parts[0], p, true, isCode(parts[0]));
+        } else if (isCode(t.raw) || !atStart) addHit(t.raw, p, true, isCode(t.raw));
+      }
+      i = j + 1;
+    }
+  }
+  return [...map.values()].filter(e => e.count >= 2 && (!e.isSingle || e.code || (lowerSeen[e.name.toLowerCase()] || 0) <= e.count * 0.25))
+    .map(e => ({ name: e.name, count: e.count, pageCount: e.pages.size, byWorld: e.byWorld }))
+    .sort((a, b) => b.count - a.count || b.pageCount - a.pageCount || a.name.localeCompare(b.name))
+    .slice(0, limit);
+}
 function analyse(p) {
   const tmp = document.createElement('div'); let text = '', lines = [];
   let imgs = [], tl = 0, events = [], chk = 0, done = 0, heads = 0, lists = 0, links = 0, tables = 0, charts = 0, rows = 0;
@@ -2424,20 +2509,17 @@ async function showStats() {
       new Promise(r => setTimeout(r, 3000))
     ]);
   }
-  // Load activity history, backup/store detail, and world-map arsenal alongside the pages
-  const online = db && /^https?:$/.test(location.protocol);
-  const actP = online && window.Activity ? fetch('/api/activity', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null) : null;
-  const backupP = online ? fetch('/api/backup-status?detail=1', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null) : null;
-  const arsenalP = window.StatsExtra && /^https?:$/.test(location.protocol) ? StatsExtra.loadArsenal() : null;
+  // the writing history (words added per page per day) loads alongside, for the activity timeline
+  const actP = db && window.Activity ? fetch('/api/activity', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null) : null;
   const allW = await gatherProject();
   if (!statsOpen) return;
   if (statsWorld !== 'all' && !allW.some(w => w.id === statsWorld)) statsWorld = 'all';
-  statsCtx = { allW, actP, backupP, arsenalP };
+  statsCtx = { allW, actP };
   drawStatsView();
 }
 function drawStatsView() {
   if (!statsOpen || !statsCtx) return;
-  const { allW, actP, backupP, arsenalP } = statsCtx;
+  const { allW, actP } = statsCtx;
   const activeW = statsWorld === 'all' ? allW : allW.filter(w => w.id === statsWorld);
   const W = activeW.length ? activeW : allW;
   const focusId = W.length === allW.length ? 'all' : W[0].id;
@@ -2450,8 +2532,7 @@ function drawStatsView() {
     LS.set('sb.statsWorld', statsWorld);
     drawStatsView();
   });
-  if (window.Activity) Activity.mount(pageEl.querySelector('.stc'), W, actP, { heatEl: pageEl.querySelector('#actHeat') });
-  if (window.StatsExtra) StatsExtra.mount(pageEl, { allWorlds: allW, activeWorlds: W, focusWorldId: focusId, arsenalP, backupP, actP });
+  if (window.Activity) Activity.mount(pageEl.querySelector('.stc'), W, actP);
 }
 function renderStats(W, allW = W, focusId = 'all') {
   const all = W.flatMap(w => w.pages.map(p => ({ ...p, w })));
@@ -2492,7 +2573,7 @@ function renderStats(W, allW = W, focusId = 'all') {
   const dur = m => m >= 90 ? `${Math.round(m / 60 * 10) / 10} hr` : `${m} min`;
   h += `<section class="stc"><h2>How long is it?</h2><p class="stn">A typical 300-page novel is about ${fmt(NOVEL)} words. The whole project is <b>${nf >= 1 ? (Math.round(nf * 10) / 10) + ' novels' : pct(words, NOVEL) + '% of a novel'}</b>${nf < 1 ? `, or about ${printPages} printed pages` : ''}.${nextBm ? ` <b>${fmt(nextBm[1] - words)} words</b> to pass ${esc(nextBm[0])}.` : ''}</p>
     <div class="novel">${W.map(w => { const v = w.pages.reduce((a, p) => a + p.a.words.length, 0); return `<span style="width:${Math.min(100, v / Math.max(NOVEL, words) * 100)}%;background:${w.accent}" title="${esc(w.name)}: ${fmt(v)} words"></span>`; }).join('')}</div>
-    <div class="novelax"><span>0</span><span>${fmt(Math.max(NOVEL, words) / 2)}</span><span>${fmt(Math.max(NOVEL, words))} words${words < NOVEL ? ' · one novel' : ''}</span></div>
+    <div class="novelax"><span>0</span><span>${fmt(Math.max(NOVEL, words) / 2)}</span><span>${fmt(Math.max(NOVEL, words))} words${words < NOVEL ? ' (one novel)' : ''}</span></div>
     <div class="phys"><div><b>${fmt(printPages)}</b><span>printed pages</span><small>at ~300 words / page</small></div><div><b>${chapters >= 10 ? Math.round(chapters) : chapters}</b><span>chapters</span><small>at ~3,000 words each</small></div><div><b>${dur(readMin)}</b><span>silent reading</span><small>at 230 words / min</small></div><div><b>${dur(aloudMin)}</b><span>read aloud</span><small>at 150 words / min</small></div></div>
     <div class="bms">${BMS.map(([l, n]) => { const p = Math.min(100, words / n * 100); const isDone = words >= n; return `<div class="bm${isDone ? ' done' : ''}"><div class="bmt"><b>${esc(l)}</b><span>${isDone ? '✓ passed · ' + fmt(n) : pct(words, n) + '% · ' + fmt(n)}</span></div><div class="bmb"><i style="width:${(words ? Math.max(0.5, p) : 0).toFixed(1)}%"></i></div></div>`; }).join('')}</div></section>`;
   // world cards + donuts
@@ -2506,9 +2587,9 @@ function renderStats(W, allW = W, focusId = 'all') {
   });
   h += `<section class="stc"><h2>${W.length === 1 ? esc(W[0].name) + ' overview' : 'The worlds'}</h2><div class="wgrid">${wstats.map(s => `<div class="wcard" style="--w:${s.w.accent}"><div class="wtop"><i></i><h3>${esc(s.w.name)}</h3><span>${pct(s.wd, words)}%</span></div>
       <div class="wnums"><div><b>${fmt(s.wd)}</b><span>words</span></div><div><b>${s.w.pages.length}</b><span>pages</span></div><div><b>${s.w.sections}</b><span>sections</span></div><div><b>${s.imgs}</b><span>images</span></div></div>
-      <dl><dt>Longest page</dt><dd>${s.longest && s.longest.a.words.length ? esc(s.longest.title) + ' · ' + fmt(s.longest.a.words.length) : '—'}</dd><dt>Last edited</dt><dd>${s.le && s.le.a.v ? esc(timeAgo(s.le.a.v)) + ' · ' + esc(s.le.title) : '—'}</dd><dt>Average page</dt><dd>${fmt(s.avgPage)} words</dd><dt>Vocabulary</dt><dd>${fmt(s.wu)} different words</dd><dt>Sentence length</dt><dd>${s.avgSent ? (Math.round(s.avgSent * 10) / 10) + ' words on average' : '—'}</dd><dt>Empty pages</dt><dd>${s.empty} of ${s.w.pages.length}</dd></dl><button class="exp" data-exp="${esc(s.w.id)}" title="Download every page of ${esc(s.w.name)} as one Markdown file, text only with no images"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>Export all text · .md</button></div>`).join('')}</div>${W.length > 1 ? `
+      <dl><dt>Longest page</dt><dd>${s.longest && s.longest.a.words.length ? esc(s.longest.title) + ' · ' + fmt(s.longest.a.words.length) : '—'}</dd><dt>Last edited</dt><dd>${s.le && s.le.a.v ? esc(timeAgo(s.le.a.v)) + ' · ' + esc(s.le.title) : '—'}</dd><dt>Average page</dt><dd>${fmt(s.avgPage)} words</dd><dt>Vocabulary</dt><dd>${fmt(s.wu)} different words</dd><dt>Sentence length</dt><dd>${s.avgSent ? (Math.round(s.avgSent * 10) / 10) + ' words on average' : '—'}</dd><dt>Empty pages</dt><dd>${s.empty} of ${s.w.pages.length}</dd></dl><button class="exp" data-exp="${esc(s.w.id)}" title="Download every page of ${esc(s.w.name)} as one Markdown file (text only, no images)"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>Export all text (.md)</button></div>`).join('')}</div>${W.length > 1 ? `
     <div class="donuts"><figure>${donut(wstats.map(s => ({ v: s.wd, c: s.w.accent, l: s.w.name })), 180, 'words')}<figcaption>Share of words</figcaption></figure><figure>${donut(wstats.map(s => ({ v: s.w.pages.length, c: s.w.accent, l: s.w.name })), 180, 'pages')}<figcaption>Share of pages</figcaption></figure><figure>${donut(wstats.map(s => ({ v: s.imgs, c: s.w.accent, l: s.w.name })), 180, 'images')}<figcaption>Share of images</figcaption></figure></div>
-    <div class="legend">${W.map(w => `<span><i style="background:${w.accent}"></i>${esc(w.name)}</span>`).join('')}</div>` : ''}</section><div id="seParitySlot"></div>`;
+    <div class="legend">${W.map(w => `<span><i style="background:${w.accent}"></i>${esc(w.name)}</span>`).join('')}</div>` : ''}</section>`;
   // treemap
   const tmItems = [];
   for (const s of wstats) {
@@ -2516,7 +2597,7 @@ function renderStats(W, allW = W, focusId = 'all') {
     tmItems.push({ v: s.wd, world: s.w, kids: Object.values(groups).sort((a, b) => b.v - a.v) });
   }
   const outer = squarify(tmItems.sort((a, b) => b.v - a.v), 0, 0, 100, 100);
-  h += `<section class="stc"><h2>Where the words are</h2><p class="stn">Each box is a section or standalone page, sized by words and grouped by world.</p><div class="tm">${outer.map(o => {
+  h += `<section class="stc"><h2>Where the words are</h2><p class="stn">Each box is a section (or a page on its own), sized by words and grouped by world.</p><div class="tm">${outer.map(o => {
     const inner = squarify(o.kids, o.x, o.y, o.w, o.h);
     return inner.map(r => `<div class="tmb" style="left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%;background:color-mix(in srgb,${o.world.accent} ${Math.round(45 + 55 * r.v / Math.max(...o.kids.map(k => k.v), 1))}%,var(--bg))" title="${esc(o.world.name)} › ${esc(r.l)}: ${fmt(r.v)} words, ${r.n} page${r.n === 1 ? '' : 's'}">${r.w * r.h > 60 ? `<b>${esc(r.l)}</b><span>${fmt(r.v)}</span>` : ''}</div>`).join('') + `<div class="tmw" style="left:${o.x}%;top:${o.y}%;width:${o.w}%;height:${o.h}%"><span>${esc(o.world.name)}</span></div>`;
   }).join('')}</div></section>`;
@@ -2542,13 +2623,13 @@ function renderStats(W, allW = W, focusId = 'all') {
   const totalRows = all.reduce((a, p) => a + p.a.rows, 0);
   const avgPageAll = all.length ? Math.round(words / all.length) : 0;
   const filledPages = all.filter(p => p.a.words.length >= 40).length;
-  h += `<section class="stc two"><div><h2>Deepest sections</h2><p class="stn">Average words per page in each section · overall average <b>${fmt(avgPageAll)}</b> words/page · <b>${filledPages} of ${all.length}</b> pages have 40+ words.</p>${topDepth.length ? `<div class="hb">${topDepth.map(r => `<div class="hbr" title="${esc(r.wn)} › ${esc(r.l)}: ${fmt(r.words)} words across ${r.n} page${r.n === 1 ? '' : 's'}"><span class="hbl"><i style="background:${r.dot}"></i><span style="overflow:hidden;text-overflow:ellipsis">${esc(r.l)}</span></span><span class="hbt"><span class="hbf" style="width:${r.v ? Math.max(0.5, r.v / depthMax * 100) : 0}%;background:${r.c}"></span></span><span class="hbv">${fmt(r.v)}/pg</span></div>`).join('')}</div>` : '<p class="stn">No sections with content yet.</p>'}</div>
+  h += `<section class="stc two"><div><h2>Deepest sections</h2><p class="stn">Average words per page in each section (overall average: <b>${fmt(avgPageAll)}</b> words/page; <b>${filledPages} of ${all.length}</b> pages have 40+ words).</p>${topDepth.length ? `<div class="hb">${topDepth.map(r => `<div class="hbr" title="${esc(r.wn)} › ${esc(r.l)}: ${fmt(r.words)} words across ${r.n} page${r.n === 1 ? '' : 's'}"><span class="hbl"><i style="background:${r.dot}"></i><span style="overflow:hidden;text-overflow:ellipsis">${esc(r.l)}</span></span><span class="hbt"><span class="hbf" style="width:${r.v ? Math.max(0.5, r.v / depthMax * 100) : 0}%;background:${r.c}"></span></span><span class="hbv">${fmt(r.v)}/pg</span></div>`).join('')}</div>` : '<p class="stn">No sections with content yet.</p>'}</div>
     <div><h2>What's inside the pages</h2><p class="stn">How the project breaks down across tables, charts, timelines, images, checklists and links.</p><div class="mixgrid">
       ${mixMetric('tables', a => a.tables, t => totalRows ? `${fmt(totalRows)} rows total` : 'no rows yet')}
       ${mixMetric('charts', a => a.charts, t => t ? 'tables drawn as charts' : 'none yet')}
       ${mixMetric('timelines', a => a.tl, () => `${fmt(evN)} dated events`)}
       ${mixMetric('images', a => a.imgs.length)}
-      ${mixMetric('checklist items', a => a.chk, t => t ? `${done} done · ${pct(done, t)}%` : 'none yet')}
+      ${mixMetric('checklist items', a => a.chk, t => t ? `${done} done (${pct(done, t)}%)` : 'none yet')}
       ${mixMetric('links', a => a.links, () => `${fmt(all.reduce((a, p) => a + p.a.heads, 0))} headings`)}
     </div></div></section>`;
   // biggest pages
@@ -2579,48 +2660,28 @@ function renderStats(W, allW = W, focusId = 'all') {
     const showN = decs.length <= 16;
     h += `<section class="stc"><h2>Which decades your notes talk about</h2><p class="stn">Every year written in the notes, grouped by decade. The busiest decade is the <b>${peak}s</b> with ${fmt(tot(peak))} mentions.${early ? ` Not shown: ${early} earlier mention${early === 1 ? '' : 's'}, going back to the ${earlyFrom}s.` : ''}</p>
       <div class="dch"><div class="dbars">${decs.map(d => { const parts = W.map(w => ({ c: w.accent, n: (yrs[d] || {})[w.id] || 0, l: w.name })); const t = tot(d);
-        return `<div class="dcol" title="${d}s: ${t} mention${t === 1 ? '' : 's'}${t ? ' · ' + parts.filter(x => x.n).map(x => x.l + ' ' + x.n).join(', ') : ''}">${showN && t ? `<span class="dn">${t}</span>` : ''}<div class="dst" style="height:${t ? Math.max(0.5, t / dmax * 100) : 0}%">${parts.map(x => x.n ? `<span style="flex:${x.n} 0 0;background:${x.c}"></span>` : '').join('')}</div></div>`; }).join('')}</div>
+        return `<div class="dcol" title="${d}s: ${t} mention${t === 1 ? '' : 's'}${t ? ' (' + parts.filter(x => x.n).map(x => x.l + ' ' + x.n).join(', ') + ')' : ''}">${showN && t ? `<span class="dn">${t}</span>` : ''}<div class="dst" style="height:${t ? Math.max(0.5, t / dmax * 100) : 0}%">${parts.map(x => x.n ? `<span style="flex:${x.n} 0 0;background:${x.c}"></span>` : '').join('')}</div></div>`; }).join('')}</div>
       <div class="dax">${decs.map(d => `<span>${(d / 10) % step === 0 ? d : ''}</span>`).join('')}</div></div></section>`;
   }
-  // most mentioned names (multi-word proper nouns via StatsExtra when loaded)
-  let namesHtml = '';
-  if (window.StatsExtra) {
-    const ents = StatsExtra.extractEntities(all, 18);
-    const emax = Math.max(1, ...ents.map(e => e.count));
-    namesHtml = ents.length ? `<div class="hb hb2">${ents.map(e => {
-      const wid = Object.entries(e.byWorld).sort((a, b) => b[1] - a[1])[0]?.[0];
-      const w = W.find(x => x.id === wid) || allW.find(x => x.id === wid);
-      const col = w ? w.accent : 'var(--acc)';
-      const tip = `${e.name}: ${fmt(e.count)} mentions across ${e.pageCount} page${e.pageCount === 1 ? '' : 's'}`;
-      return `<div class="hbr" title="${esc(tip)}"><span class="hbl"><i style="background:${col}"></i><span style="overflow:hidden;text-overflow:ellipsis">${esc(e.name)}</span><span class="se-ent-meta">${e.pageCount} pg</span></span><span class="hbt"><span class="hbf" style="width:${Math.max(0.5, e.count / emax * 100)}%;background:${col}"></span></span><span class="hbv">${fmt(e.count)}</span></div>`;
-    }).join('')}</div>` : '<p class="stn">No recurring proper names found yet.</p>';
-  } else {
-    const names = {}, lowerSeen = {};
-    for (const p of all) for (const line of p.a.lines) {
-      const toks = [...line.matchAll(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’\-]*/g)];
-      toks.forEach((m, i) => {
-        let tk = m[0].replace(/[-’']+$/, '').replace(/[’']s$/, ''); const low = tk.toLowerCase();
-        if (/^[a-z]/.test(tk)) lowerSeen[low] = (lowerSeen[low] || 0) + 1;
-        if (i === 0 || !/^[A-Z][a-zà-ÿ]{2,}/.test(tk) || STOP.has(low) || NOTNAME.has(low)) return;
-        const before = line.slice(0, m.index), after = line.slice(m.index + m[0].length);
-        if (/[–—\-\/]\s*$/.test(before) || /^\s*:/.test(after)) return;
-        const prev = toks[i - 1][0]; if (/^[A-Z]/.test(prev) && /^\s+$/.test(line.slice(toks[i - 1].index + prev.length, m.index))) return;
-        (names[tk] = names[tk] || { n: 0, w: {} }); names[tk].n++; names[tk].w[p.w.id] = (names[tk].w[p.w.id] || 0) + 1;
-      });
-    }
-    const topNames = Object.entries(names).filter(([k, o]) => o.n >= 2 && (lowerSeen[k.toLowerCase()] || 0) <= o.n * 0.25).sort((a, b) => b[1].n - a[1].n).slice(0, 18);
-    namesHtml = hbars(topNames.map(([k, o]) => { const wid = Object.entries(o.w).sort((a, b) => b[1] - a[1])[0][0]; const w = W.find(x => x.id === wid); return { l: k, v: o.n, c: w ? w.accent : 'var(--acc)', dot: w ? w.accent : null }; }));
-  }
-  h += `<section class="stc"><h2>Most mentioned names</h2><p class="stn">Multi-word names, places, institutions, and military designations with how many pages mention them.</p>${namesHtml}</section><div id="seNlpSlot"></div>`;
-  // cross mentions (always across all worlds so single-world filter keeps cross-world context)
+  // most mentioned names (multi-word entities with page spread)
+  const ents = extractEntities(all, 18);
+  const emax = Math.max(1, ...ents.map(e => e.count));
+  const namesHtml = ents.length ? `<div class="hb hb2">${ents.map(e => {
+    const wid = Object.entries(e.byWorld).sort((a, b) => b[1] - a[1])[0]?.[0];
+    const w = W.find(x => x.id === wid) || allW.find(x => x.id === wid);
+    const col = w ? w.accent : 'var(--acc)';
+    const tip = `${e.name}: ${fmt(e.count)} mentions across ${e.pageCount} page${e.pageCount === 1 ? '' : 's'}`;
+    return `<div class="hbr" title="${esc(tip)}"><span class="hbl"><i style="background:${col}"></i><span style="overflow:hidden;text-overflow:ellipsis">${esc(e.name)}</span><span class="entm">${e.pageCount} pg</span></span><span class="hbt"><span class="hbf" style="width:${Math.max(0.5, e.count / emax * 100)}%;background:${col}"></span></span><span class="hbv">${fmt(e.count)}</span></div>`;
+  }).join('')}</div>` : '<p class="stn">No recurring proper names found yet.</p>';
+  h += `<section class="stc"><h2>Most mentioned names</h2><p class="stn">Multi-word names, places, institutions, and military designations with how many pages mention them.</p>${namesHtml}</section>`;
+  // cross mentions
   if (allW.length > 1) {
     const cnt = (w, name) => { const re = new RegExp('\\b' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\w*', 'gi'); return w.pages.reduce((a, p) => a + (p.a.text.match(re) || []).length, 0); };
     const M = allW.map(a => allW.map(b => cnt(a, b.name)));
     const mmax = Math.max(1, ...M.flat());
-    h += `<section class="stc"><h2>Who talks about whom</h2><p class="stn">How many times each world's notes across rows mention each world by name across columns.</p><div class="mx" style="grid-template-columns:minmax(90px,auto) repeat(${allW.length},minmax(64px,1fr))"><span></span>${allW.map(w => `<span class="mxh"><i style="background:${w.accent}"></i>${esc(w.name)}</span>`).join('')}${allW.map((a, i) => `<span class="mxh row"><i style="background:${a.accent}"></i>${esc(a.name)}</span>` + allW.map((b, j) => `<span class="mxc" style="background:color-mix(in srgb,${b.accent} ${Math.round(M[i][j] / mmax * 85)}%,var(--card))" title="${esc(a.name)} mentions ${esc(b.name)} ${M[i][j]} times"><b>${M[i][j]}</b>${i === j ? '<small>itself</small>' : ''}</span>`).join('')).join('')}</div></section>`;
+    h += `<section class="stc"><h2>Who talks about whom</h2><p class="stn">How many times each world's notes (rows) mention each world by name (columns).</p><div class="mx" style="grid-template-columns:minmax(90px,auto) repeat(${allW.length},minmax(64px,1fr))"><span></span>${allW.map(w => `<span class="mxh"><i style="background:${w.accent}"></i>${esc(w.name)}</span>`).join('')}${allW.map((a, i) => `<span class="mxh row"><i style="background:${a.accent}"></i>${esc(a.name)}</span>` + allW.map((b, j) => `<span class="mxc" style="background:color-mix(in srgb,${b.accent} ${Math.round(M[i][j] / mmax * 85)}%,var(--card))" title="${esc(a.name)} mentions ${esc(b.name)} ${M[i][j]} times"><b>${M[i][j]}</b>${i === j ? '<small>itself</small>' : ''}</span>`).join('')).join('')}</div></section>`;
   }
-  h += `<section class="stc" id="seArsenal" hidden></section>`;
-  // activity heatmap (upgraded in place by Activity.mount to true daily net-word calendar when online) + freshness
+  // activity heatmap + freshness
   const DAY = 86400000; const today = new Date(); today.setHours(0, 0, 0, 0);
   const start = new Date(today.getTime() - (7 * 25 + today.getDay()) * DAY);
   const days = {}; for (const p of all) if (p.a.v) { const d = new Date(p.a.v); d.setHours(0, 0, 0, 0); const k = d.getTime(); days[k] = (days[k] || 0) + 1; }
@@ -2628,9 +2689,8 @@ function renderStats(W, allW = W, focusId = 'all') {
   let cells = ''; for (let t = start.getTime(); t <= today.getTime(); t += DAY) { const n = days[t] || 0; cells += `<span style="background:${n ? `color-mix(in srgb,var(--acc) ${Math.round(25 + 75 * n / dmax2)}%,var(--card))` : 'var(--card)'}" title="${new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}: ${n} page${n === 1 ? '' : 's'}"></span>`; }
   const fresh = [['This week', 0, 7], ['This month', 7, 30], ['Older', 30, 1e9]].map(([l, a, b]) => ({ l, n: all.filter(p => p.a.v && (Date.now() - p.a.v) / DAY >= a && (Date.now() - p.a.v) / DAY < b).length }));
   fresh.push({ l: 'Never edited', n: all.filter(p => !p.a.v).length });
-  h += `<section class="stc two"><div id="actHeat"><h2>Recent activity</h2><p class="stn">The last 26 weeks, coloured by each page's latest edit date; upgrades to true daily word history once connected.</p><div class="hm">${cells}</div><div class="hmax"><span>${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span><span>today</span></div></div>
+  h += `<section class="stc two"><div><h2>Recent activity</h2><p class="stn">The last 26 weeks, coloured by how many pages had their latest edit on that day.</p><div class="hm">${cells}</div><div class="hmax"><span>${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span><span>today</span></div></div>
     <div><h2>How fresh the pages are</h2>${hbars(fresh.map((f, i) => ({ l: f.l, v: f.n, c: ['var(--acc)', 'color-mix(in srgb,var(--acc) 60%,var(--card))', 'color-mix(in srgb,var(--mute) 60%,var(--card))', 'var(--line)'][i] })))}</div></section>`;
-  h += `<section class="stc" id="seHealth"></section>`;
   return h;
 }
 
