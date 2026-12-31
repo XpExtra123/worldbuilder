@@ -16,7 +16,7 @@ const RK=[['rad','Combat radius','#9fb0bc'],['fer','Ferry range','#9fb0bc'],['st
   ['sen','Radar coverage','#7bdff2'],['day','One day’s sailing','#ffffff'],['strat','ICBM / SLBM',KCOL.icbm],['bal','Ballistic & hypersonic',KCOL.bm],['cru','Cruise missiles',KCOL.lacm],
   ['ash','Anti-ship',KCOL.asm],['ad','Air & missile defence',KCOL.sam],['tor','Torpedoes',KCOL.torp]];
 const RDEF={rad:true,fer:false,str:true,tnk:true,wing:true,sen:false,day:false,strat:false,bal:true,cru:true,ash:true,ad:true,tor:false};
-const CATS={fighter:'Fighter',bomber:'Bomber',aew:'Early warning',mpa:'Maritime patrol',drone:'Drone',tanker:'Tanker',carrier:'Carrier',lhd:'Amphibious',cruiser:'Cruiser',
+const CATS={fighter:'Fighter',bomber:'Bomber',aew:'Early warning',ew:'Electronic warfare',mpa:'Maritime patrol',drone:'Drone',helo:'Attack helicopter',tanker:'Tanker',carrier:'Carrier',lhd:'Amphibious',cruiser:'Cruiser',
   destroyer:'Destroyer',frigate:'Frigate',corvette:'Corvette',ssn:'Attack submarine',ssgn:'Cruise-missile submarine',ssbn:'Ballistic-missile submarine',ssk:'Diesel submarine',
   icbm:'ICBM',bm:'Ballistic missiles',cm:'Cruise missiles',coastal:'Coastal defence',sam:'Air defence',mlrs:'Rockets',launch:'Launch point'};
 const TABS={air:p=>p.d==='air'&&p.cat!=='tanker',tanker:p=>p.cat==='tanker',sea:p=>p.d==='sea',sub:p=>p.d==='sub',land:p=>p.d==='land'};
@@ -24,6 +24,7 @@ const ICON={fighter:'M10 1l1.3 6 6.7 4v1.5l-6.7-1.7-.3 4.2 2.5 2v1L10 17.2 6.5 1
   bomber:'M10 4l9 9-3 1-3-1.5-3 2-3-2-3 1.5-3-1z',
   transport:'M9.2 1.5h1.6l.4 6.5 7.8 3v1.6l-7.8-1.4-.3 5.3 2.6 1.6v1.1l-3.5-.8-3.5.8v-1.1l2.6-1.6-.3-5.3-7.8 1.4V11l7.8-3z',
   drone:'M9.5 4h1l.3 4 8.2 1.2v1.2l-8.2.3-.3 5 2 1v.8H7.5v-.8l2-1-.3-5-8.2-.3V9.2l8.2-1.2z',
+  helo:'M10 5c1.5 0 2.3 1.5 2.3 4.2 0 2-.7 3.3-1.5 3.8v4.2l1.8.8v.8H7.4V18l1.8-.8V13c-.8-.5-1.5-1.8-1.5-3.8C7.7 6.5 8.5 5 10 5z',
   carrier:'M6.5 2h6l1.5 3v11.5L12.5 18h-6L5.5 16.5V5z',lhd:'M7 2h6l1 2v13l-1 1H7l-1-1V4z',
   ship:'M10 1.5c2.5 2.5 3 5.5 3 8.5v7l-1 1.5H8L7 17v-7c0-3 .5-6 3-8.5z',
   sub:'M10 2c2 0 2.5 3 2.5 6v7c0 2-1 3.5-2.5 3.5S7.5 17 7.5 15V8c0-3 .5-6 2.5-6z',
@@ -31,7 +32,7 @@ const ICON={fighter:'M10 1l1.3 6 6.7 4v1.5l-6.7-1.7-.3 4.2 2.5 2v1L10 17.2 6.5 1
   sam:'M6 2.5l1.5 3V14h-3V5.5zM14 2.5l1.5 3V14h-3V5.5zM3 15.5h14V18H3z',
   coastal:'M14.5 2.5l2 2-7 7-2.5.5.5-2.5zM2 15c2-1.5 3-1.5 5 0s3 1.5 5 0 3-1.5 5 0v2.5c-2-1.5-3-1.5-5 0s-3 1.5-5 0-3-1.5-5 0z',
   mlrs:'M3 9h14v6H3zM4 4.5l10 2.5v1.5L4 6zM3 16h3v2H3zM14 16h3v2h-3z'};
-const ICAT={fighter:'fighter',bomber:'bomber',tanker:'transport',mpa:'transport',aew:'transport',drone:'drone',carrier:'carrier',lhd:'lhd',cruiser:'ship',destroyer:'ship',
+const ICAT={fighter:'fighter',bomber:'bomber',tanker:'transport',mpa:'transport',aew:'transport',ew:'transport',drone:'drone',helo:'helo',carrier:'carrier',lhd:'lhd',cruiser:'ship',destroyer:'ship',
   frigate:'ship',corvette:'ship',ssn:'sub',ssgn:'sub',ssbn:'sub',ssk:'sub',icbm:'missile',bm:'missile',cm:'missile',launch:'missile',sam:'sam',coastal:'coastal',mlrs:'mlrs'};
 
 /* ---------- helpers ---------- */
@@ -39,10 +40,10 @@ const rid=()=>Math.random().toString(36).slice(2,9);
 const kmOf=w=>w.nmi?w.nmi*NMI:w.r;
 /* launch conditions: an aircraft's altitude and speed, its target's altitude, and (for anti-ship missiles) whether they
    fly low the whole way; flyout.js turns these into the range each weapon really has */
-const FT=.3048,DEF={alt:35000,mach:.9,salt:30000};
+const FT=.3048,DEF={alt:35000,mach:.9,salt:30000},HDEF={alt:500,mach:.2};
 const shooter=P=>P.d==='air'&&P.cat!=='tanker';
-function cond(u,P){u=u||{};const air=P.d==='air',h=(u.alt??DEF.alt)*FT;
-  return{air,h,M:u.mach??DEF.mach,ht:air?(u.talt==null?h:u.talt*FT):(u.talt??DEF.salt)*FT,lo:!!u.lo,mast:P.mast||(P.d==='sea'?25:10)}}
+function cond(u,P){u=u||{};const air=P.d==='air',df=P.cat==='helo'?HDEF:DEF,h=(u.alt??df.alt)*FT;
+  return{air,h,M:u.mach??df.mach,ht:air?(u.talt==null?h:u.talt*FT):(u.talt??DEF.salt)*FT,lo:!!u.lo,mast:P.mast||(P.d==='sea'?25:10)}}
 const rng=(u,P,w)=>FLY.range(w,kmOf(w),cond(u,P));
 const effKm=(u,P,w)=>rng(u,P,w).km;
 const ftTxt=f=>`${fmt(f)} ft`;
@@ -51,6 +52,8 @@ const wsn=w=>w.n.replace(/\s*\(.*\)$/,'');
 const plat=t=>{if(String(t).startsWith('w:')){const id=t.slice(2),w=W[id];return w&&{id:t,c:[],d:'land',cat:'launch',n:wsn(w)+' launch point',role:KLAB[w.k],w:[id],sq:1}}return PL.get(t)};
 const svg=P=>{const ic=ICON[ICAT[P.cat]||'missile'];let x='';
   if(P.cat==='aew')x='<ellipse cx="10" cy="9.6" rx="5.2" ry="1.9" fill="#0b1118" stroke="currentColor" stroke-width="1.3"/>';
+  if(P.cat==='ew')x='<path d="M5 5.5a7 7 0 0110 0M6.8 7.5a4.5 4.5 0 016.4 0" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>';
+  if(P.cat==='helo')x='<path d="M3 6.5l14 7M17 6.5l-14 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>';
   if(P.cat==='tanker')x='<path d="M16.2 13.6c1 1.4 1.6 2.3 1.6 3a1.6 1.6 0 01-3.2 0c0-.7.6-1.6 1.6-3z"/>';
   if(P.d==='sub')x='<rect x="9" y="6" width="2" height="4" rx="1" fill="#0b1118"/>';
   return `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${ic}"/>${x}</svg>`};
@@ -168,11 +171,16 @@ const allBases=()=>A.bases.concat(landBases());
 function drawBases(){if(!O.fo||!O.foBases){setData('fbase',EMPTY);return}
   setData('fbase',{type:'FeatureCollection',features:allBases().map(b=>({type:'Feature',properties:{n:b.n,k:b.k,cty:b.c.map(c=>CTY.get(c)?.n||c).join(', '),col:CTY.get(b.c[0])?.col||'#ccc'},geometry:{type:'Point',coordinates:ll(b.p)}}))})}
 /* a preset unit's position: a base name, a point, or {v} relative to the unit's own country (lands.js):
-   v 'port' / 'base' = its i-th port or base, 'veridia' / 'island' = its outlying island, otherwise its capital; km/brg offset it */
+   v 'city' = mainland city (by name n or index i), 'port' / 'base' = its i-th mainland port/base (falling back to mainland cities),
+   'veridia' / 'island' = its outlying island, otherwise its capital; km/brg offset it */
 function locate(w,cty){if(Array.isArray(w))return w;const L=LANDS.find(L=>L.country===cty)||LANDS[0],cap=capitalOf(L).p;
   const isle=()=>{const P=placesOf(L).filter(p=>p.region!=='main'&&p.kind!=='centre');return P.length?P[0].p:L.regionIds.filter(r=>r!=='main'&&hasRegion(L,r)).map(r=>[L.G[r].lon,L.G[r].lat])[0]||cap};
   if(typeof w==='string'){const b=allBases().find(b=>b.n===w);return b?b.p:cap}
-  let p;if(w.v==='veridia'||w.v==='island')p=isle();else if(w.v==='port'||w.v==='base'){const P=placesOf(L).filter(p=>p.kind===w.v);p=P.length?P[(w.i||0)%P.length].p:[cap,isle()][(w.i||0)%2]}else p=cap;
+  let p;
+  if(w.v==='veridia'||w.v==='island')p=isle();
+  else if(w.v==='city'){const P=placesOf(L).filter(p=>p.region==='main'&&p.kind!=='centre');const hit=w.n&&P.find(x=>x.name.toLowerCase()===w.n.toLowerCase());p=hit?hit.p:P.length?P[(w.i||0)%P.length].p:cap}
+  else if(w.v==='port'||w.v==='base'){const all=placesOf(L).filter(p=>p.kind===w.v);const main=all.filter(p=>p.region==='main');const pool=main.length?main:placesOf(L).filter(p=>p.region==='main'&&p.kind!=='centre');p=pool.length?pool[(w.i||0)%pool.length].p:[cap,isle()][(w.i||0)%2]}
+  else p=cap;
   return w.km?dest(p,w.brg||0,w.km):p}
 
 /* ---------- markers ---------- */
@@ -289,8 +297,8 @@ function card(){const el=card$(),u=sel&&byId(sel);if(!u||!O.fo){el.hidden=true;r
     /* launch conditions (aircraft) or engagement conditions (ships and ground units) */
     const sl=(k,lab,min,max,step,val,txt)=>`<label class="rng"><span>${lab}</span><input type="range" data-c="${k}" min="${min}" max="${max}" step="${step}" value="${val}"><b data-cv="${k}">${txt}</b></label>`;
     let cc='';
-    if(shooter(P)){const alt=u.alt??DEF.alt,m=u.mach??DEF.mach,same=u.talt==null;
-      cc+=sl('alt','Altitude',0,55000,500,alt,ftTxt(alt))+sl('mach','Speed',.3,2.5,.05,m,machTxt(m));
+    if(shooter(P)){const isH=P.cat==='helo',df=isH?HDEF:DEF,alt=u.alt??df.alt,m=u.mach??df.mach,same=u.talt==null;
+      cc+=sl('alt','Altitude',0,isH?15000:55000,isH?250:500,alt,ftTxt(alt))+sl('mach','Speed',isH?.05:.3,isH?.35:2.5,.05,m,machTxt(m));
       if(ws.some(w=>w.k==='aam')){cc+=`<label class="lc-ck"><input type="checkbox" data-c="tsame" ${same?'checked':''}>Air targets at the same altitude</label>`;
         if(!same)cc+=sl('talt','Target alt.',0,55000,500,u.talt,ftTxt(u.talt))}}
     else if(ws.some(w=>w.k==='sam'||w.k==='laser')){const t=u.talt??DEF.salt;cc+=sl('talt','Target alt.',0,60000,250,t,ftTxt(t))}

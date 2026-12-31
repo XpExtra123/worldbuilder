@@ -102,7 +102,7 @@ function kind(w,km){
   if(w.k==='sam'||w.k==='laser')return'sam';
   return'fixed'}
 
-const REF={aam:{h:40000*FT,M:1.2},rkt:{h:35000*FT,M:.9},glide:{h:40000*FT,M:.9},tf:{h:33000*FT,M:.8},ram:{h:33000*FT,M:.9}};
+const REF={aam:{h:40000*FT,M:1.2},rkt:{h:35000*FT,M:.9},helo:{h:500*FT,M:.2},glide:{h:40000*FT,M:.9},tf:{h:33000*FT,M:.8},ram:{h:33000*FT,M:.9}};
 const LD={glide:7,tf:6,ram:4};
 const vt=h=>.9*atm(h).a;
 const vendAAM=A=>Math.max(1.1*A.a,.9*A.a+150),vendRkt=A=>.7*A.a;
@@ -127,8 +127,8 @@ function range(w,pub,c){const k=kind(w,pub),out={km:pub,nez:null,dyn:false,why:'
   if(k.startsWith('aam')){if(!c.air){out.why='Published range';return out}
     const r=REF.aam,ref=flyCached(k,r.h,r.M,r.h,vendAAM,vt),cur=flyCached(k,c.h,c.M,c.ht,vendAAM,vt),s=pub*1000/ref.rmax;
     out.km=cur.rmax*s/1000;out.nez=Math.max(0,cur.nez*s/1000);out.dyn=true;out.why='Head-on against a Mach 0.9 target; NEZ against one turning away';return out}
-  if(k==='rkt'){if(!c.air)return out;const r=REF.rkt,ref=flyCached('rkt',r.h,r.M,0,vendRkt),cur=flyCached('rkt',c.h,c.M,0,vendRkt);
-    out.km=pub*cur.rmax/ref.rmax;out.dyn=true;out.why='Rocket flyout from this altitude and speed';return out}
+  if(k==='rkt'){if(!c.air)return out;const r=w.helo?REF.helo:REF.rkt,ref=flyCached('rkt',r.h,r.M,0,vendRkt),cur=flyCached('rkt',c.h,c.M,0,vendRkt);
+    out.km=pub*cur.rmax/ref.rmax;out.dyn=true;out.why=w.helo?'Helicopter-launched rocket flyout from this altitude and speed':'Rocket flyout from this altitude and speed';return out}
   if(k==='glide'){if(!c.air)return out;const r=REF.glide,e0=eh(r.h,r.M*atm(r.h).a),e1=eh(c.h,c.M*atm(c.h).a);
     out.km=pub*e1/e0;out.dyn=true;out.why='Glide: energy height × glide ratio';return out}
   /* cruise missiles: Breguet; sea-skimming profile only matters for those whose published range assumes high cruise */

@@ -12,7 +12,10 @@ function weapons(cty){const ids=new Set();for(const p of A.platforms)if(p.c.incl
 /* settings: the old panel's Vennsa-only list carries over */
 if(!O.mrSel){O.mrSel={};if(Array.isArray(O.arms))O.mrSel.VNS=O.arms.filter(id=>A.weapons[id]);O.mrFrom=O.from==='kalon'?'capital':O.from||'all';saveO()}
 const land=()=>{const L=LAND_BY.get(O.mrLand);return L&&armed().includes(L)?L:armed()[0]||null};
-const selOf=L=>{if(!O.mrSel[L.country])O.mrSel[L.country]=weapons(L.country).filter(w=>STRIKE.has(w.k)).slice(0,4).map(w=>w.id);return new Set(O.mrSel[L.country])};
+const selOf=L=>{const valid=new Set(weapons(L.country).map(w=>w.id));
+  if(Array.isArray(O.mrSel[L.country]))O.mrSel[L.country]=O.mrSel[L.country].filter(id=>valid.has(id));
+  if(!O.mrSel[L.country]||!O.mrSel[L.country].length)O.mrSel[L.country]=weapons(L.country).filter(w=>STRIKE.has(w.k)).slice(0,4).map(w=>w.id);
+  return new Set(O.mrSel[L.country])};
 /* reach from an area = its outline pushed out by the range: for each bearing, start from the hull point furthest
    that way and travel the range along the globe (exact for a single point, close for an island) */
 function reachShape(L,r,km){const g=L.G[r],P=L.HULL[r].map(([x,y])=>[(x-g.cx)*g.km,(g.cy-y)*g.km]),out=[];
