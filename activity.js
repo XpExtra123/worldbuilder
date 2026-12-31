@@ -112,6 +112,17 @@ const STYLE = `
 .saxis span.peak{color:var(--ink);font-weight:600}
 .actrev .hbr small{color:var(--mute);font-weight:400;margin-left:5px}
 .actrev .hbv{min-width:4.4em;white-space:nowrap}
+.actsec{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+.actsec h3{font:650 19px/1.2 Newsreader,Georgia,serif;margin:0 0 4px}
+.actsec .stn{margin-bottom:10px}
+.actsec .hb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px}
+@media(max-width:860px){.actsec .hb{grid-template-columns:minmax(0,1fr)}}
+.velup{color:#2f9e44;font-weight:600}.veldn{color:var(--acc);font-weight:600}
+.hmleg{display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--mute)}
+.hmleg i{width:10px;height:10px;border-radius:2px;display:inline-block;border:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.hmax{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hm span[data-cday]{cursor:pointer}
+.hm span[data-cday]:hover{outline:1.5px solid var(--ink);outline-offset:-1px}
 `;
 function injectCss() {
   if (document.getElementById('act-css')) return;
@@ -315,14 +326,115 @@ function summarize(W, by) {
   const mostEdited = pagesList.slice().sort((a, b) => b.rounds - a.rounds || b.add - a.add).slice(0, 10);
   const biggestCuts = pagesList.filter(e => e.cut > 0).sort((a, b) => b.cut - a.cut || b.rounds - a.rounds).slice(0, 10);
 
+  // Velocity: last 7 days vs. the prior 4 weeks (weekly average), plus new pages created
+  const w7Start = addDays(today, -6);
+  const prev28Start = addDays(today, -34);
+  const prev28End = addDays(today, -7);
+  let last7Add = 0, last7Net = 0, prev28Add = 0, prev28Net = 0;
+  for (const [k, n] of dayAdd) {
+    if (k >= w7Start && k <= today) last7Add += n;
+    else if (k >= prev28Start && k <= prev28End) prev28Add += n;
+  }
+  for (const [k, n] of dayNet) {
+    if (k >= w7Start && k <= today) last7Net += n;
+    else if (k >= prev28Start && k <= prev28End) prev28Net += n;
+  }
+  // Normalize prior window by actual weeks available (up to 4) if tracked history is shorter than 35 days
+  const priorSpanDays = isFinite(minDay) && minDay <= prev28End
+    ? Math.min(28, Math.max(1, Math.round((prev28End - Math.max(minDay, prev28Start)) / DAY) + 1))
+    : 0;
+  const priorWeeks = priorSpanDays >= 7 ? priorSpanDays / 7 : 0;
+  const avg4WkAdd = priorWeeks > 0 ? prev28Add / priorWeeks : 0;
+  const avg4WkNet = priorWeeks > 0 ? prev28Net / priorWeeks : 0;
+  const velPct = avg4WkAdd > 0 ? Math.round((last7Add - avg4WkAdd) / avg4WkAdd * 100) : null;
+
+  // New pages created (distinct pages marked isNew)
+  const new30Start = addDays(today, -29);
+  const newPagesAll = new Set();
+  const newPages30 = new Set();
+  for (const w of W) {
+    const dm = by.get(w.id) || new Map();
+    for (const [k, pm] of dm) {
+      for (const e of pm.values()) {
+        if (!e.isNew) continue;
+        const key = w.id + '|' + e.p.id;
+        newPagesAll.add(key);
+        if (k >= new30Start && k <= today) newPages30.add(key);
+      }
+    }
+  }
+  for (const wk of weeks) {
+    const seen = new Set();
+    for (const w of W) {
+      const dm = by.get(w.id) || new Map();
+      for (let j = 0; j < 7; j++) {
+        const pm = dm.get(addDays(wk.start, j));
+        if (!pm) continue;
+        for (const e of pm.values()) if (e.isNew) seen.add(w.id + '|' + e.p.id);
+      }
+    }
+    wk.newPages = seen.size;
+  }
+
   return {
     today, minDay: isFinite(minDay) ? minDay : today, trackedDays,
     winDays, activeWin, addWin, netWin, weeklyPace,
+    last7Add, last7Net, avg4WkAdd, avg4WkNet, priorWeeks, velPct,
+    newPagesTotal: newPagesAll.size, newPages30: newPages30.size,
     totalAdd, totalCut, totalNet, totalRounds,
     curStreak, hasToday, longest, longStart, longEnd,
     bigDay, avgActive, medActive,
     weeks, dow, hrs, mostEdited, biggestCuts
   };
+}
+
+/* Build a true 26-week daily contribution calendar from net page-day activity. */
+function buildCalendar(W, by, today = midnight(Date.now()), numWeeks = 26) {
+  const dowToday = new Date(today).getDay(); // 0=Sun..6=Sat
+  const start = addDays(today, -(7 * (numWeeks - 1) + dowToday));
+  const cells = [];
+  let maxAdd = 0, activeDays = 0, totalAdd = 0, totalNet = 0;
+  for (let k = start; k <= today; k = addDays(k, 1)) {
+    let add = 0, cut = 0, net = 0, pages = 0, newPages = 0;
+    const byW = {};
+    for (const w of W) {
+      const pm = (by.get(w.id) || new Map()).get(k);
+      if (!pm) continue;
+      let wa = 0;
+      for (const e of pm.values()) {
+        pages++;
+        add += e.add; cut += e.cut; net += e.net; wa += e.add;
+        if (e.isNew) newPages++;
+      }
+      if (wa > 0) byW[w.id] = wa;
+    }
+    if (add > maxAdd) maxAdd = add;
+    if (pages > 0) activeDays++;
+    totalAdd += add; totalNet += net;
+    let topW = null, topV = 0;
+    for (const w of W) {
+      const v = byW[w.id] || 0;
+      if (v > topV) { topV = v; topW = w; }
+    }
+    cells.push({ k, add, cut, net, pages, newPages, byW, topW });
+  }
+  return { start, end: today, cells, maxAdd, activeDays, totalAdd, totalNet };
+}
+
+/* Group activity by (world, section) across the currently selected range lanes. */
+function sectionActivity(lanes) {
+  const map = new Map();
+  for (const l of lanes) {
+    for (const t of l.touched.values()) {
+      const sec = t.p.section || t.p.title;
+      const key = l.w.id + '|' + sec;
+      let g = map.get(key);
+      if (!g) map.set(key, g = { w: l.w, section: sec, isStandalone: !t.p.section, add: 0, cut: 0, net: 0, pages: 0, topPage: null, topAdd: -1 });
+      g.add += t.add; g.cut += t.cut; g.net += t.net; g.pages++;
+      if (t.add > g.topAdd || (t.add === g.topAdd && !g.topPage)) { g.topAdd = t.add; g.topPage = t.p; }
+    }
+  }
+  return [...map.values()].filter(g => g.add > 0).sort((a, b) => b.add - a.add || b.pages - a.pages);
 }
 
 function stackedVert(items, W, { height = 148, barWidth = 38, gap = 4, showValues = false, peakIdx = -1, labelFn, titleFn }) {
@@ -339,7 +451,7 @@ function stackedVert(items, W, { height = 148, barWidth = 38, gap = 4, showValue
   return h;
 }
 
-function mount(after, W, dataP) {
+function mount(after, W, dataP, opts = {}) {
   if (!after || !after.parentNode) return;
   injectCss();
   const suite = document.createElement('div');
@@ -373,6 +485,23 @@ function mount(after, W, dataP) {
     renderWhen(whenEl, W, st);
     renderRevisions(revEl, W, st);
     growEl.hidden = paceEl.hidden = whenEl.hidden = revEl.hidden = false;
+
+    const heatEl = opts.heatEl || document.getElementById('actHeat');
+    if (heatEl && heatEl.isConnected) {
+      renderCalendar(heatEl, W, st);
+      heatEl.addEventListener('click', e => {
+        const cell = e.target.closest('[data-cday]');
+        if (!cell) return;
+        const k = +cell.dataset.cday;
+        const ageDays = Math.round((st.sum.today - k) / DAY) + 1;
+        if (ageDays > 90) return;
+        const need = ageDays <= 14 ? 14 : ageDays <= 30 ? 30 : 90;
+        if (st.range < need) { st.range = need; LS.set('sb.actRange', st.range); }
+        st.sel = k;
+        renderActivity(el, W, st);
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    }
 
     el.addEventListener('click', e => {
       const r = e.target.closest('[data-range]');
@@ -481,7 +610,43 @@ function renderActivity(el, W, st) {
   const top = lanes.flatMap(l => [...l.touched.values()]).filter(t => t.net > 0).sort((a, b) => b.net - a.net).slice(0, 12);
   h += `<div><h3>Most worked on</h3><p class="stn">Net words gained per page in the last ${st.range} days.</p>${top.length ? `<div class="hb">${top.map(t => topRow(t, top[0].net)).join('')}</div>` : '<p class="stn">No net words added in this time.</p>'}</div></div>`;
 
+  // active sections breakdown across the selected range
+  const secs = sectionActivity(lanes).slice(0, 8);
+  if (secs.length) {
+    const smax = secs[0].add || 1;
+    h += `<div class="actsec"><h3>Most active sections</h3><p class="stn">Net words added by section in the last ${st.range} days. Tap a section to open its most edited page.</p><div class="hb">${secs.map(g => {
+      const tip = `${g.w.name} › ${g.section}: +${fmt(g.add)} words across ${g.pages} page${g.pages === 1 ? '' : 's'}${g.cut ? ` (−${fmt(g.cut)} cut)` : ''}`;
+      const go = g.topPage ? ` data-go="${esc(g.w.id + '|' + g.topPage.id)}" role="button" tabindex="0"` : '';
+      return `<div class="hbr"${go}><span class="hbl" title="${esc(tip)}"><i style="background:${g.w.accent}"></i><span style="overflow:hidden;text-overflow:ellipsis">${esc(g.section)}</span><small>${g.pages} pg</small></span><span class="hbt"><span class="hbf" style="width:${Math.max(0.5, g.add / smax * 100)}%;background:${g.w.accent}"></span></span><span class="hbv">+${fmt(g.add)}</span></div>`;
+    }).join('')}</div></div>`;
+  }
+
   el.innerHTML = h;
+}
+
+function renderCalendar(el, W, st) {
+  const cal = buildCalendar(W, st.by, st.sum.today, 26);
+  const singleAcc = W.length === 1 ? W[0].accent : 'var(--acc)';
+  const posVals = cal.cells.map(c => c.add).filter(n => n > 0).sort((a, b) => a - b);
+  const q = p => posVals.length ? posVals[Math.min(posVals.length - 1, Math.floor(p * posVals.length))] : 0;
+  const cuts = [q(0.25), q(0.5), q(0.75)];
+  const level = add => add <= 0 ? 0 : add <= cuts[0] ? 1 : add <= cuts[1] ? 2 : add <= cuts[2] ? 3 : 4;
+  const pctMix = [0, 26, 48, 72, 95];
+  const cellsHtml = cal.cells.map(c => {
+    const lv = c.add > 0 ? level(c.add) : c.pages > 0 ? 1 : 0;
+    const col = c.topW ? c.topW.accent : singleAcc;
+    const bg = lv ? `color-mix(in srgb,${col} ${pctMix[lv]}%,var(--card))` : 'var(--card)';
+    const parts = W.length > 1 ? W.map(w => c.byW[w.id] ? `${w.name} +${fmt(c.byW[w.id])}` : '').filter(Boolean).join(', ') : '';
+    const tip = c.add > 0
+      ? `${dayName(c.k)}: +${fmt(c.add)} words across ${c.pages} page${c.pages === 1 ? '' : 's'}${parts ? ` (${parts})` : ''}${c.cut ? ` · −${fmt(c.cut)} cut` : ''}`
+      : c.cut > 0 ? `${dayName(c.k)}: −${fmt(c.cut)} words cut across ${c.pages} page${c.pages === 1 ? '' : 's'}`
+      : c.pages > 0 ? `${dayName(c.k)}: ${c.pages} page${c.pages === 1 ? '' : 's'} edited, 0 net words`
+      : `${dayName(c.k)}: nothing written`;
+    const clickable = c.pages > 0 && Math.round((st.sum.today - c.k) / DAY) < 90;
+    return `<span${clickable ? ` data-cday="${c.k}"` : ''} style="background:${bg}" title="${esc(tip)}"></span>`;
+  }).join('');
+  const legSwatches = pctMix.map(p => `<i style="background:${p ? `color-mix(in srgb,${singleAcc} ${p}%,var(--card))` : 'var(--card)'}"></i>`).join('');
+  el.innerHTML = `<h2>Writing calendar</h2><p class="stn">Last 26 weeks of true daily activity: <b>${cal.activeDays} active day${cal.activeDays === 1 ? '' : 's'}</b> and <b>+${fmt(cal.totalAdd)} net words</b> added${W.length > 1 ? ', coloured by the busiest world each day' : ''}. Tap any day in the last 90 days to inspect it above.</p><div class="hm">${cellsHtml}</div><div class="hmax"><span>${esc(shortDate(cal.start))}</span><span class="hmleg">Less ${legSwatches} More</span><span>today</span></div>`;
 }
 
 function renderGrowth(el, W, st) {
@@ -561,20 +726,25 @@ function renderPace(el, W, st) {
   const peakIdx = peakWeek && peakWeek.tot > 0 ? s.weeks.indexOf(peakWeek) : -1;
   const avgWk = activeWeeks.length ? activeWeeks.reduce((a, w) => a + w.tot, 0) / activeWeeks.length : 0;
 
+  const velSub = s.velPct !== null
+    ? `<span class="${s.velPct >= 0 ? 'velup' : 'veldn'}">${s.velPct >= 0 ? '↑' : '↓'} ${Math.abs(s.velPct)}%</span> vs ${fmt(s.avg4WkAdd)}/wk avg`
+    : s.priorWeeks > 0 ? 'no words in prior 4 wks' : 'first week tracked';
   let h = `<div><h2>Writing pace &amp; streaks</h2><p class="stn">How steadily the project has been moving across the ${s.trackedDays} day${s.trackedDays === 1 ? '' : 's'} of tracked history.</p>
     <div class="pkpis">
       <div class="agkpi"><b>${s.curStreak} day${s.curStreak === 1 ? '' : 's'}</b><span>current streak</span><small>${s.curStreak ? (s.hasToday ? 'wrote today' : 'edit today to keep it') : 'no streak yet'}</small></div>
       <div class="agkpi"><b>${s.longest} day${s.longest === 1 ? '' : 's'}</b><span>longest streak</span><small>${s.longStart != null ? esc(shortDate(s.longStart)) + (s.longEnd !== s.longStart ? ' – ' + esc(shortDate(s.longEnd)) : '') : '—'}</small></div>
+      <div class="agkpi"><b>+${fmt(s.last7Add)}</b><span>last 7 days</span><small>${velSub}</small></div>
       <div class="agkpi"><b>${s.activeWin} of ${s.winDays}</b><span>active days</span><small>${s.winDays < 30 ? 'all tracked days' : 'in the last 30 days'}</small></div>
       <div class="agkpi"><b>${fmt(s.avgActive)}</b><span>words / active day</span><small>median ${fmt(s.medActive)}</small></div>
       <div class="agkpi"><b>${s.bigDay ? fmt(s.bigDay.n) : '0'}</b><span>biggest single day</span><small>${s.bigDay ? esc(shortDate(s.bigDay.k)) + (s.bigDay.w ? ' · ' + esc(s.bigDay.w.name) : '') : '—'}</small></div>
+      <div class="agkpi"><b>${fmt(s.newPages30)}</b><span>new pages (30d)</span><small>${fmt(s.newPagesTotal)} created in history</small></div>
       <div class="agkpi"><b>${fmt(s.totalCut)}</b><span>net words cut</span><small>${fmt(s.totalRounds)} edits · ${s.totalAdd ? Math.round(s.totalCut / s.totalAdd * 100) : 0}% trimmed</small></div>
     </div>${proj}</div>`;
   h += `<div><h2>Weekly output</h2><p class="stn">Net words added each week (Mon–Sun) over the last 12 weeks.${avgWk ? ` Average active week: <b>${fmt(avgWk)} words</b>.${peakWeek && peakWeek.tot ? ` Peak: <b>${fmt(peakWeek.tot)}</b> (week of ${esc(shortDate(peakWeek.start))}).` : ''}` : ''}</p>
     ${stackedVert(s.weeks, W, {
       height: 180, barWidth: 32, gap: 4, showValues: true, peakIdx,
       labelFn: (w, i) => i === s.weeks.length - 1 ? 'Now' : (i % 3 === 0) ? shortDate(w.start) : '',
-      titleFn: w => `Week of ${shortDate(w.start)}: ${fmt(w.tot)} words added`
+      titleFn: w => `Week of ${shortDate(w.start)}: ${fmt(w.tot)} words added${w.newPages ? ` · ${w.newPages} new page${w.newPages === 1 ? '' : 's'}` : ''}`
     })}</div>`;
   el.innerHTML = h;
 }
@@ -619,5 +789,5 @@ function renderRevisions(el, W, st) {
   el.innerHTML = h;
 }
 
-window.Activity = { mount, bucket, allocateHours, barHeight, buildSeries, summarize };
+window.Activity = { mount, bucket, allocateHours, barHeight, buildSeries, summarize, buildCalendar, sectionActivity };
 })();

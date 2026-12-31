@@ -276,7 +276,13 @@ a.statsbtn{text-decoration:none}.statsbtn:hover{background:var(--hover)}.statsbt
 .statsbtn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round}
 .page.wide{max-width:1180px}
 .sth{font:650 clamp(34px,5vw,50px)/1.05 Newsreader,Georgia,serif;margin:0 0 6px;letter-spacing:-.01em}
-.sts{color:var(--mute);margin:0 0 22px}
+.sts{color:var(--mute);margin:0 0 14px}
+.stf{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 20px}
+.stf button{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--bg);color:var(--mute);border-radius:999px;padding:6px 13px;font-size:13.5px;font-weight:600;cursor:pointer}
+.stf button:hover{border-color:var(--mute);color:var(--ink)}
+.stf button[aria-pressed=true]{background:color-mix(in srgb,var(--w,var(--acc)) 14%,var(--bg));border-color:var(--w,var(--acc));color:var(--ink)}
+.stf button i{width:9px;height:9px;border-radius:50%;flex:none}
+.stf button small{font-weight:500;color:var(--mute);font-variant-numeric:tabular-nums}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,138px),1fr));gap:12px;margin-bottom:22px}
 .kpi{border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .kpi b{font:650 clamp(26px,3.4vw,34px)/1.05 Newsreader,Georgia,serif;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -541,6 +547,7 @@ a.statsbtn{text-decoration:none}.statsbtn:hover{background:var(--hover)}.statsbt
 <script src="https://cdn.jsdelivr.net/npm/turndown@7.2.0/dist/turndown.js"></script>
 <script src="/charts.js"></script>
 <script src="/activity.js"></script>
+<script src="/stats-extra.js"></script>
 <div class="drophint" id="drophint"></div>
 <script>
 {
@@ -2297,6 +2304,8 @@ async function importSeed() {
 
 /* ---------- project stats: every world at a glance ---------- */
 let statsOpen = false;
+let statsWorld = LS.get('sb.statsWorld') || 'all';
+let statsCtx = null;
 const STOP = new Set('a an the and or but if then else of to in on at by for with from as is are was were be been being it its this that these those there their they them he she his her we our you your i me my not no yes do does did done so such than too very can could will would shall should may might must have has had having into over under about after before between through during above below up down out off again further once here when where why how all any both each few more most other some own same just also only per via vs etc which who whom whose what while until because nor than s t one two three new used use including include includes like many much well'.split(' '));
 const NOVEL = 90000; // a typical 300-page novel
 const NOTNAME = new Set('class million billion bln mln trillion tln circa seats fighter fighters total type block mark units unit squadron battalion aircraft present former current active inactive planned retired notes note details party term'.split(' '));
@@ -2434,15 +2443,36 @@ async function showStats() {
       new Promise(r => setTimeout(r, 3000))
     ]);
   }
-  // the writing history (words added per page per day) loads alongside, for the activity timeline
-  const actP = db && window.Activity ? fetch('/api/activity', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null) : null;
-  const W = await gatherProject();
+  // Load activity history, backup/store detail, and world-map arsenal alongside the pages
+  const online = db && /^https?:$/.test(location.protocol);
+  const actP = online && window.Activity ? fetch('/api/activity', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null) : null;
+  const backupP = online ? fetch('/api/backup-status?detail=1', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null) : null;
+  const arsenalP = window.StatsExtra && /^https?:$/.test(location.protocol) ? StatsExtra.loadArsenal() : null;
+  const allW = await gatherProject();
   if (!statsOpen) return;
-  pageEl.innerHTML = renderStats(W);
-  for (const b of pageEl.querySelectorAll('[data-exp]')) b.addEventListener('click', () => downloadBookMd(W.find(w => w.id === b.dataset.exp)));
-  if (window.Activity) Activity.mount(pageEl.querySelector('.stc'), W, actP);
+  if (statsWorld !== 'all' && !allW.some(w => w.id === statsWorld)) statsWorld = 'all';
+  statsCtx = { allW, actP, backupP, arsenalP };
+  drawStatsView();
 }
-function renderStats(W) {
+function drawStatsView() {
+  if (!statsOpen || !statsCtx) return;
+  const { allW, actP, backupP, arsenalP } = statsCtx;
+  const activeW = statsWorld === 'all' ? allW : allW.filter(w => w.id === statsWorld);
+  const W = activeW.length ? activeW : allW;
+  const focusId = W.length === allW.length ? 'all' : W[0].id;
+  $('crumb').textContent = focusId === 'all' ? 'All scrapbooks' : W[0].name + ' stats';
+  const pageEl = $('page');
+  pageEl.innerHTML = renderStats(W, allW, focusId);
+  for (const b of pageEl.querySelectorAll('[data-exp]')) b.addEventListener('click', () => downloadBookMd(allW.find(w => w.id === b.dataset.exp)));
+  for (const b of pageEl.querySelectorAll('[data-sworld]')) b.addEventListener('click', () => {
+    statsWorld = b.dataset.sworld;
+    LS.set('sb.statsWorld', statsWorld);
+    drawStatsView();
+  });
+  if (window.Activity) Activity.mount(pageEl.querySelector('.stc'), W, actP, { heatEl: pageEl.querySelector('#actHeat') });
+  if (window.StatsExtra) StatsExtra.mount(pageEl, { allWorlds: allW, activeWorlds: W, focusWorldId: focusId, arsenalP, backupP, actP });
+}
+function renderStats(W, allW = W, focusId = 'all') {
   const all = W.flatMap(w => w.pages.map(p => ({ ...p, w })));
   const words = all.reduce((a, p) => a + p.a.words.length, 0);
   const chars = all.reduce((a, p) => a + p.a.text.replace(/\s+/g, ' ').trim().length, 0);
@@ -2453,7 +2483,15 @@ function renderStats(W) {
   const uniq = new Set(all.flatMap(p => p.a.words.map(x => x.toLowerCase())));
   const lastEdit = all.reduce((a, p) => p.a.v > (a ? a.a.v : 0) ? p : a, null);
   const kpi = (n, l, s = '') => `<div class="kpi"><b>${n}</b><span>${l}</span>${s ? `<small>${s}</small>` : ''}</div>`;
-  let h = `<h1 class="sth">Project stats</h1><p class="sts">${W.length} worlds · ${all.length} pages · ${lastEdit && lastEdit.a.v ? 'last written ' + esc(timeAgo(lastEdit.a.v)) + ' in ' + esc(lastEdit.title) + ' (' + esc(lastEdit.w.name) + ')' : 'nothing written yet'}</p>`;
+  const scopeDesc = focusId === 'all' ? `${W.length} world${W.length === 1 ? '' : 's'}` : esc(W[0].name);
+  let h = `<h1 class="sth">Project stats</h1><p class="sts">${scopeDesc} · ${all.length} page${all.length === 1 ? '' : 's'} · ${lastEdit && lastEdit.a.v ? 'last written ' + esc(timeAgo(lastEdit.a.v)) + ' in ' + esc(lastEdit.title) + (focusId === 'all' ? ' (' + esc(lastEdit.w.name) + ')' : '') : 'nothing written yet'}</p>`;
+  if (allW.length > 1) {
+    const allWordsTot = allW.reduce((a, w) => a + w.pages.reduce((b, p) => b + p.a.words.length, 0), 0);
+    h += `<div class="stf" role="group" aria-label="Filter stats by world"><button data-sworld="all" aria-pressed="${focusId === 'all'}">All worlds <small>${fmt(allWordsTot)}</small></button>${allW.map(w => {
+      const ww = w.pages.reduce((a, p) => a + p.a.words.length, 0);
+      return `<button data-sworld="${esc(w.id)}" style="--w:${w.accent}" aria-pressed="${focusId === w.id}"><i style="background:${w.accent}"></i>${esc(w.name)} <small>${fmt(ww)}</small></button>`;
+    }).join('')}</div>`;
+  }
   h += `<div class="kpis">${kpi(fmt(words), 'words', fmt(chars) + ' characters')}${kpi(fmt(all.length), 'pages', secN + ' sections')}${kpi(Math.max(1, Math.round(words / 230)).toLocaleString() + ' min', 'to read it all', Math.round(words / 230 / 60 * 10) / 10 + ' hours')}${kpi(fmt(imgsN), 'images')}${kpi(fmt(evN), 'timeline events', tlN + ' timeline' + (tlN === 1 ? '' : 's'))}${kpi(fmt(uniq.size), 'different words', pct(uniq.size, words) + '% of all words are unique')}</div>`;
   // novel meter + real-world length benchmarks
   const nf = words / NOVEL;
@@ -2485,11 +2523,11 @@ function renderStats(W) {
     const avgSent = sentences.length ? sentences.reduce((a, s) => a + s.split(/\s+/).length, 0) / sentences.length : 0;
     return { w, wd, wu: wu.size, longest, le, imgs: w.pages.reduce((a, p) => a + p.a.imgs.length, 0), empty: w.pages.filter(p => p.a.words.length === 0).length, avgSent, avgPage: w.pages.length ? wd / w.pages.length : 0 };
   });
-  h += `<section class="stc"><h2>The worlds</h2><div class="wgrid">${wstats.map(s => `<div class="wcard" style="--w:${s.w.accent}"><div class="wtop"><i></i><h3>${esc(s.w.name)}</h3><span>${pct(s.wd, words)}%</span></div>
+  h += `<section class="stc"><h2>${W.length === 1 ? esc(W[0].name) + ' overview' : 'The worlds'}</h2><div class="wgrid">${wstats.map(s => `<div class="wcard" style="--w:${s.w.accent}"><div class="wtop"><i></i><h3>${esc(s.w.name)}</h3><span>${pct(s.wd, words)}%</span></div>
       <div class="wnums"><div><b>${fmt(s.wd)}</b><span>words</span></div><div><b>${s.w.pages.length}</b><span>pages</span></div><div><b>${s.w.sections}</b><span>sections</span></div><div><b>${s.imgs}</b><span>images</span></div></div>
-      <dl><dt>Longest page</dt><dd>${s.longest && s.longest.a.words.length ? esc(s.longest.title) + ' · ' + fmt(s.longest.a.words.length) : '—'}</dd><dt>Last edited</dt><dd>${s.le && s.le.a.v ? esc(timeAgo(s.le.a.v)) + ' · ' + esc(s.le.title) : '—'}</dd><dt>Average page</dt><dd>${fmt(s.avgPage)} words</dd><dt>Vocabulary</dt><dd>${fmt(s.wu)} different words</dd><dt>Sentence length</dt><dd>${s.avgSent ? (Math.round(s.avgSent * 10) / 10) + ' words on average' : '—'}</dd><dt>Empty pages</dt><dd>${s.empty} of ${s.w.pages.length}</dd></dl><button class="exp" data-exp="${esc(s.w.id)}" title="Download every page of ${esc(s.w.name)} as one Markdown file (text only, no images)"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>Export all text (.md)</button></div>`).join('')}</div>
+      <dl><dt>Longest page</dt><dd>${s.longest && s.longest.a.words.length ? esc(s.longest.title) + ' · ' + fmt(s.longest.a.words.length) : '—'}</dd><dt>Last edited</dt><dd>${s.le && s.le.a.v ? esc(timeAgo(s.le.a.v)) + ' · ' + esc(s.le.title) : '—'}</dd><dt>Average page</dt><dd>${fmt(s.avgPage)} words</dd><dt>Vocabulary</dt><dd>${fmt(s.wu)} different words</dd><dt>Sentence length</dt><dd>${s.avgSent ? (Math.round(s.avgSent * 10) / 10) + ' words on average' : '—'}</dd><dt>Empty pages</dt><dd>${s.empty} of ${s.w.pages.length}</dd></dl><button class="exp" data-exp="${esc(s.w.id)}" title="Download every page of ${esc(s.w.name)} as one Markdown file (text only, no images)"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>Export all text (.md)</button></div>`).join('')}</div>${W.length > 1 ? `
     <div class="donuts"><figure>${donut(wstats.map(s => ({ v: s.wd, c: s.w.accent, l: s.w.name })), 180, 'words')}<figcaption>Share of words</figcaption></figure><figure>${donut(wstats.map(s => ({ v: s.w.pages.length, c: s.w.accent, l: s.w.name })), 180, 'pages')}<figcaption>Share of pages</figcaption></figure><figure>${donut(wstats.map(s => ({ v: s.imgs, c: s.w.accent, l: s.w.name })), 180, 'images')}<figcaption>Share of images</figcaption></figure></div>
-    <div class="legend">${W.map(w => `<span><i style="background:${w.accent}"></i>${esc(w.name)}</span>`).join('')}</div></section>`;
+    <div class="legend">${W.map(w => `<span><i style="background:${w.accent}"></i>${esc(w.name)}</span>`).join('')}</div>` : ''}</section><div id="seParitySlot"></div>`;
   // treemap
   const tmItems = [];
   for (const s of wstats) {
@@ -2563,34 +2601,53 @@ function renderStats(W) {
         return `<div class="dcol" title="${d}s: ${t} mention${t === 1 ? '' : 's'}${t ? ' (' + parts.filter(x => x.n).map(x => x.l + ' ' + x.n).join(', ') + ')' : ''}">${showN && t ? `<span class="dn">${t}</span>` : ''}<div class="dst" style="height:${t ? Math.max(0.5, t / dmax * 100) : 0}%">${parts.map(x => x.n ? `<span style="flex:${x.n} 0 0;background:${x.c}"></span>` : '').join('')}</div></div>`; }).join('')}</div>
       <div class="dax">${decs.map(d => `<span>${(d / 10) % step === 0 ? d : ''}</span>`).join('')}</div></div></section>`;
   }
-  // names + words
-  const names = {}, freq = {}, lowerSeen = {};
-  for (const p of all) for (const line of p.a.lines) {
-    const toks = [...line.matchAll(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’\-]*/g)];
-    toks.forEach((m, i) => {
-      let tk = m[0].replace(/[-’']+$/, '').replace(/[’']s$/, ''); const low = tk.toLowerCase();
-      if (low.length > 3 && !STOP.has(low)) freq[low] = (freq[low] || 0) + 1;
-      if (/^[a-z]/.test(tk)) lowerSeen[low] = (lowerSeen[low] || 0) + 1;
-      if (i === 0 || !/^[A-Z][a-zà-ÿ]{2,}/.test(tk) || STOP.has(low) || NOTNAME.has(low)) return;
-      const before = line.slice(0, m.index), after = line.slice(m.index + m[0].length);
-      if (/[–—\-\/]\s*$/.test(before) || /^\s*:/.test(after)) return;           // "1990–Present", "Aircraft:"
-      const prev = toks[i - 1][0]; if (/^[A-Z]/.test(prev) && /^\s+$/.test(line.slice(toks[i - 1].index + prev.length, m.index))) return; // inside a Title Case run
-      (names[tk] = names[tk] || { n: 0, w: {} }); names[tk].n++; names[tk].w[p.w.id] = (names[tk].w[p.w.id] || 0) + 1;
-    });
+  // names + words (multi-word proper nouns via StatsExtra when loaded)
+  const freq = {};
+  for (const p of all) for (const w of p.a.words) {
+    const low = w.toLowerCase().replace(/^['’\-]+|['’\-]+$/g, '').replace(/[’']s$/, '');
+    if (low.length > 3 && !STOP.has(low)) freq[low] = (freq[low] || 0) + 1;
   }
-  const topNames = Object.entries(names).filter(([k, o]) => o.n >= 2 && (lowerSeen[k.toLowerCase()] || 0) <= o.n * 0.25).sort((a, b) => b[1].n - a[1].n).slice(0, 18);
   const topWords = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 40);
   const wmax = topWords.length ? topWords[0][1] : 1;
-  h += `<section class="stc two"><div><h2>Most mentioned names</h2><p class="stn">Capitalised words you almost never write in lower case: places, people, aircraft, companies.</p>${hbars(topNames.map(([k, o]) => { const wid = Object.entries(o.w).sort((a, b) => b[1] - a[1])[0][0]; const w = W.find(x => x.id === wid); return { l: k, v: o.n, c: w ? w.accent : 'var(--acc)', dot: w ? w.accent : null }; }))}</div>
-    <div><h2>Favourite words</h2><p class="stn">The ${topWords.length} words you use most, after leaving out everyday ones like "the" and "which".</p><div class="cloud">${topWords.map(([k, n]) => `<span style="font-size:${13 + 19 * Math.sqrt(n / wmax)}px;opacity:${0.55 + 0.45 * n / wmax}" title="${n} times">${esc(k)}</span>`).join(' ')}</div></div></section>`;
-  // cross mentions
-  if (W.length > 1) {
-    const cnt = (w, name) => { const re = new RegExp('\\b' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\w*', 'gi'); return w.pages.reduce((a, p) => a + (p.a.text.match(re) || []).length, 0); };
-    const M = W.map(a => W.map(b => cnt(a, b.name)));
-    const mmax = Math.max(1, ...M.flat());
-    h += `<section class="stc"><h2>Who talks about whom</h2><p class="stn">How many times each world's notes (rows) mention each world by name (columns).</p><div class="mx" style="grid-template-columns:minmax(90px,auto) repeat(${W.length},minmax(64px,1fr))"><span></span>${W.map(w => `<span class="mxh"><i style="background:${w.accent}"></i>${esc(w.name)}</span>`).join('')}${W.map((a, i) => `<span class="mxh row"><i style="background:${a.accent}"></i>${esc(a.name)}</span>` + W.map((b, j) => `<span class="mxc" style="background:color-mix(in srgb,${b.accent} ${Math.round(M[i][j] / mmax * 85)}%,var(--card))" title="${esc(a.name)} mentions ${esc(b.name)} ${M[i][j]} times"><b>${M[i][j]}</b>${i === j ? '<small>itself</small>' : ''}</span>`).join('')).join('')}</div></section>`;
+  let namesHtml = '';
+  if (window.StatsExtra) {
+    const ents = StatsExtra.extractEntities(all, 18);
+    const emax = Math.max(1, ...ents.map(e => e.count));
+    namesHtml = ents.length ? `<div class="hb">${ents.map(e => {
+      const wid = Object.entries(e.byWorld).sort((a, b) => b[1] - a[1])[0]?.[0];
+      const w = W.find(x => x.id === wid) || allW.find(x => x.id === wid);
+      const col = w ? w.accent : 'var(--acc)';
+      const tip = `${e.name}: ${fmt(e.count)} mentions across ${e.pageCount} page${e.pageCount === 1 ? '' : 's'}`;
+      return `<div class="hbr" title="${esc(tip)}"><span class="hbl"><i style="background:${col}"></i><span style="overflow:hidden;text-overflow:ellipsis">${esc(e.name)}</span><span class="se-ent-meta">${e.pageCount} pg</span></span><span class="hbt"><span class="hbf" style="width:${Math.max(0.5, e.count / emax * 100)}%;background:${col}"></span></span><span class="hbv">${fmt(e.count)}</span></div>`;
+    }).join('')}</div>` : '<p class="stn">No recurring proper names found yet.</p>';
+  } else {
+    const names = {}, lowerSeen = {};
+    for (const p of all) for (const line of p.a.lines) {
+      const toks = [...line.matchAll(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’\-]*/g)];
+      toks.forEach((m, i) => {
+        let tk = m[0].replace(/[-’']+$/, '').replace(/[’']s$/, ''); const low = tk.toLowerCase();
+        if (/^[a-z]/.test(tk)) lowerSeen[low] = (lowerSeen[low] || 0) + 1;
+        if (i === 0 || !/^[A-Z][a-zà-ÿ]{2,}/.test(tk) || STOP.has(low) || NOTNAME.has(low)) return;
+        const before = line.slice(0, m.index), after = line.slice(m.index + m[0].length);
+        if (/[–—\-\/]\s*$/.test(before) || /^\s*:/.test(after)) return;
+        const prev = toks[i - 1][0]; if (/^[A-Z]/.test(prev) && /^\s+$/.test(line.slice(toks[i - 1].index + prev.length, m.index))) return;
+        (names[tk] = names[tk] || { n: 0, w: {} }); names[tk].n++; names[tk].w[p.w.id] = (names[tk].w[p.w.id] || 0) + 1;
+      });
+    }
+    const topNames = Object.entries(names).filter(([k, o]) => o.n >= 2 && (lowerSeen[k.toLowerCase()] || 0) <= o.n * 0.25).sort((a, b) => b[1].n - a[1].n).slice(0, 18);
+    namesHtml = hbars(topNames.map(([k, o]) => { const wid = Object.entries(o.w).sort((a, b) => b[1] - a[1])[0][0]; const w = W.find(x => x.id === wid); return { l: k, v: o.n, c: w ? w.accent : 'var(--acc)', dot: w ? w.accent : null }; }));
   }
-  // activity heatmap + freshness
+  h += `<section class="stc two"><div><h2>Most mentioned names</h2><p class="stn">Multi-word names, places, institutions, and military designations (with how many pages mention them).</p>${namesHtml}</div>
+    <div><h2>Favourite words</h2><p class="stn">The ${topWords.length} words you use most, after leaving out everyday ones like "the" and "which".</p><div class="cloud">${topWords.map(([k, n]) => `<span style="font-size:${13 + 19 * Math.sqrt(n / wmax)}px;opacity:${0.55 + 0.45 * n / wmax}" title="${n} times">${esc(k)}</span>`).join(' ')}</div></div></section><div id="seNlpSlot"></div>`;
+  // cross mentions (always across all worlds so single-world filter keeps cross-world context)
+  if (allW.length > 1) {
+    const cnt = (w, name) => { const re = new RegExp('\\b' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\w*', 'gi'); return w.pages.reduce((a, p) => a + (p.a.text.match(re) || []).length, 0); };
+    const M = allW.map(a => allW.map(b => cnt(a, b.name)));
+    const mmax = Math.max(1, ...M.flat());
+    h += `<section class="stc"><h2>Who talks about whom</h2><p class="stn">How many times each world's notes (rows) mention each world by name (columns).</p><div class="mx" style="grid-template-columns:minmax(90px,auto) repeat(${allW.length},minmax(64px,1fr))"><span></span>${allW.map(w => `<span class="mxh"><i style="background:${w.accent}"></i>${esc(w.name)}</span>`).join('')}${allW.map((a, i) => `<span class="mxh row"><i style="background:${a.accent}"></i>${esc(a.name)}</span>` + allW.map((b, j) => `<span class="mxc" style="background:color-mix(in srgb,${b.accent} ${Math.round(M[i][j] / mmax * 85)}%,var(--card))" title="${esc(a.name)} mentions ${esc(b.name)} ${M[i][j]} times"><b>${M[i][j]}</b>${i === j ? '<small>itself</small>' : ''}</span>`).join('')).join('')}</div></section>`;
+  }
+  h += `<section class="stc" id="seArsenal" hidden></section>`;
+  // activity heatmap (upgraded in place by Activity.mount to true daily net-word calendar when online) + freshness
   const DAY = 86400000; const today = new Date(); today.setHours(0, 0, 0, 0);
   const start = new Date(today.getTime() - (7 * 25 + today.getDay()) * DAY);
   const days = {}; for (const p of all) if (p.a.v) { const d = new Date(p.a.v); d.setHours(0, 0, 0, 0); const k = d.getTime(); days[k] = (days[k] || 0) + 1; }
@@ -2598,7 +2655,7 @@ function renderStats(W) {
   let cells = ''; for (let t = start.getTime(); t <= today.getTime(); t += DAY) { const n = days[t] || 0; cells += `<span style="background:${n ? `color-mix(in srgb,var(--acc) ${Math.round(25 + 75 * n / dmax2)}%,var(--card))` : 'var(--card)'}" title="${new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}: ${n} page${n === 1 ? '' : 's'}"></span>`; }
   const fresh = [['This week', 0, 7], ['This month', 7, 30], ['Older', 30, 1e9]].map(([l, a, b]) => ({ l, n: all.filter(p => p.a.v && (Date.now() - p.a.v) / DAY >= a && (Date.now() - p.a.v) / DAY < b).length }));
   fresh.push({ l: 'Never edited', n: all.filter(p => !p.a.v).length });
-  h += `<section class="stc two"><div><h2>Recent activity</h2><p class="stn">The last 26 weeks, coloured by how many pages had their latest edit on that day.</p><div class="hm">${cells}</div><div class="hmax"><span>${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span><span>today</span></div></div>
+  h += `<section class="stc two"><div id="actHeat"><h2>Recent activity</h2><p class="stn">The last 26 weeks, coloured by each page's latest edit date (upgrades to true daily word history once connected).</p><div class="hm">${cells}</div><div class="hmax"><span>${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span><span>today</span></div></div>
     <div><h2>How fresh the pages are</h2>${hbars(fresh.map((f, i) => ({ l: f.l, v: f.n, c: ['var(--acc)', 'color-mix(in srgb,var(--acc) 60%,var(--card))', 'color-mix(in srgb,var(--mute) 60%,var(--card))', 'var(--line)'][i] })))}</div></section>`;
   // images wall
   const wall = all.flatMap(p => p.a.imgs.map(src => ({ src, p }))).slice(0, 24);
@@ -2627,7 +2684,7 @@ function renderStats(W) {
     ['Biggest section', busiestSec ? busiestSec.l : '—', busiestSec ? fmt(busiestSec.n) + ' words · ' + busiestSec.w.name : ''],
     ['Typing time', Math.round(words / 40 / 60 * 10) / 10 + ' h', 'at 40 words a minute'],
   ];
-  h += `<section class="stc"><h2>Fun facts</h2><div class="facts">${facts.map(([a, b, c]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b><small>${esc(c)}</small></div>`).join('')}</div></section>`;
+  h += `<section class="stc"><h2>Fun facts</h2><div class="facts">${facts.map(([a, b, c]) => `<div><span>${esc(a)}</span><b>${esc(b)}</b><small>${esc(c)}</small></div>`).join('')}</div></section><section class="stc" id="seHealth"></section>`;
   return h;
 }
 
