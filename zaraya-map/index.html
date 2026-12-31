@@ -40,7 +40,12 @@ header h1 span{font-weight:500;color:var(--muted)}
 .hb:disabled{opacity:.4;cursor:default}
 .hb[hidden]{display:none}
 .apponly{display:none!important}@media (display-mode:standalone){.apponly{display:inline-grid!important}}
+.hb.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
 .hb svg{width:18px;height:18px}
+.tthumb{width:28px;height:28px;border-radius:6px;object-fit:cover;border:1px solid #0004;flex:none;background:var(--chip)}
+#bar3d{position:absolute;left:10px;top:10px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 12px;background:color-mix(in srgb,var(--panel) 94%,transparent);border:1px solid var(--line);border-radius:12px;font-size:13.5px;box-shadow:0 4px 16px #0003;z-index:5}
+#bar3d[hidden]{display:none}
+#bar3d input[type=range]{width:100px;accent-color:var(--accent)}
 </style>
 <header>
   <h1>Zaraya <span>map editor</span></h1>
@@ -49,6 +54,7 @@ header h1 span{font-weight:500;color:var(--muted)}
   <a class="hb apponly" href="/" title="Back to the Scrapbook" style="text-decoration:none;color:inherit;font-weight:600">Scrapbook</a>
   <a class="hb wm" href="/vennsa-map/" title="Open the Vennsa map editor" style="text-decoration:none;color:inherit;font-weight:600">Vennsa</a>
   <a class="hb" href="/world-map/" target="_blank" rel="noopener" title="See Zaraya and Vennsa on a real map of the world (opens in a new tab and follows your edits)" style="text-decoration:none;color:inherit;font-weight:600;gap:6px;grid-auto-flow:column"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><span class="wm">World map</span></a>
+  <button class="hb" id="btn3d" title="Toggle interactive 3D Geography Mesh view (3)" style="font-weight:700;gap:5px;grid-auto-flow:column"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg><span>3D Mesh</span></button>
   <button class="hb" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
   <button class="hb" id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
 </header>
@@ -85,6 +91,7 @@ main{display:grid;grid-template-columns:60px minmax(0,1fr) 330px;min-height:0}
     <canvas id="gl" aria-hidden="true"></canvas>
     <canvas id="map" aria-label="Map of Zaraya"></canvas>
     <div id="opts"></div>
+    <div id="bar3d" hidden></div>
     <div id="zoom">
       <button id="zin" aria-label="Zoom in">+</button>
       <button id="zout" aria-label="Zoom out">−</button>
@@ -161,8 +168,10 @@ textarea.io{width:100%;min-height:140px;font:12px/1.3 ui-monospace,monospace;bor
   </aside>
 </main>
 <input type="file" id="file" accept=".json,application/json" hidden>
-<script src="/vennsa-map/coast.js?v=7"></script>
-<script src="/vennsa-map/shaders.js?v=13"></script>
+<script src="/vennsa-map/coast.js?v=8"></script>
+<script src="/vennsa-map/geotex.js?v=1"></script>
+<script src="/vennsa-map/mesh3d.js?v=1"></script>
+<script src="/vennsa-map/shaders.js?v=14"></script>
 <script src="/vennsa-map/plan.js?v=1"></script>
 <script src="/vennsa-map/streets.js?v=13"></script>
 <script src="/vennsa-map/citygen.js?v=1"></script>
@@ -199,6 +208,6 @@ window.VM_BOOT={land,W,H,N,HX:0,HY:H,mainPx:px,harPx:0,KM2M:KM2,KM2H:KM2,KMM:KM,
   peaks:D.peaks.map(([lon,lat,s,a])=>{const [x,y]=toCell(lon,lat);return [x,y,s/KM0,a]})};
 }
 </script>
-<script src="/vennsa-map/editor.js?v=16"></script>
+<script src="/vennsa-map/editor.js?v=17"></script>
 </body>
 </html>

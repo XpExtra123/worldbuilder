@@ -1,0 +1,635 @@
+{
+  "version": 1,
+  "cols": 6,
+  "rows": 5,
+  "tile": 512,
+  "count": 29,
+  "stampCols": 4,
+  "stampRows": 3,
+  "stampSize": 128,
+  "attribution": "Satellite imagery © Esri, Maxar, Earthstar Geographics, EOX Sentinel-2 Cloudless; Elevation © AWS Mapzen Terrarium / SRTM / Copernicus DEM",
+  "biomes": [
+    {
+      "id": 0,
+      "key": "blank",
+      "label": "Natural Pacific Earth",
+      "loc": "Flint Hills Prairie, KS",
+      "lat": 38.45,
+      "lon": -96.56,
+      "col": 0,
+      "row": 0,
+      "mean": [
+        50,
+        65,
+        39
+      ],
+      "source": "Sentinel-2 Cloudless / Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 1,
+      "key": "grass",
+      "label": "Temperate Grassland",
+      "loc": "Southland Green Pastures, NZ",
+      "lat": -45.82,
+      "lon": 168.42,
+      "col": 1,
+      "row": 0,
+      "mean": [
+        35,
+        55,
+        27
+      ],
+      "source": "Sentinel-2 Cloudless / Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 2,
+      "key": "farm",
+      "label": "Agricultural Farmland",
+      "loc": "Driftless Contour Fields, WI",
+      "lat": 43.38,
+      "lon": -90.72,
+      "col": 2,
+      "row": 0,
+      "mean": [
+        25,
+        46,
+        25
+      ],
+      "source": "Sentinel-2 Cloudless / Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 3,
+      "key": "forest",
+      "label": "Temperate Forest",
+      "loc": "Quinault & Olympic Forest, WA",
+      "lat": 47.52,
+      "lon": -123.92,
+      "col": 3,
+      "row": 0,
+      "mean": [
+        15,
+        28,
+        15
+      ],
+      "source": "Sentinel-2 Cloudless / Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 4,
+      "key": "tropical",
+      "label": "Tropical Rainforest",
+      "loc": "Amazon Basin Canopy, Brazil",
+      "lat": -8.82,
+      "lon": -56.42,
+      "col": 4,
+      "row": 0,
+      "mean": [
+        16,
+        36,
+        17
+      ],
+      "source": "Sentinel-2 Cloudless / Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 5,
+      "key": "wetland",
+      "label": "Coastal Wetland / Marsh",
+      "loc": "Everglades Sloughs, FL",
+      "lat": 25.82,
+      "lon": -80.82,
+      "col": 5,
+      "row": 0,
+      "mean": [
+        53,
+        55,
+        29
+      ],
+      "source": "Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 6,
+      "key": "sand",
+      "label": "Coastal Beach & Dunes",
+      "loc": "Imperial Sand Dunes, CA",
+      "lat": 32.97,
+      "lon": -115.13,
+      "col": 0,
+      "row": 1,
+      "mean": [
+        182,
+        169,
+        140
+      ],
+      "source": "Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 7,
+      "key": "hills",
+      "label": "Rolling Highlands",
+      "loc": "Southern Uplands, Scotland",
+      "lat": 55.44,
+      "lon": -3.22,
+      "col": 1,
+      "row": 1,
+      "mean": [
+        33,
+        45,
+        23
+      ],
+      "source": "Sentinel-2 Cloudless / Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 8,
+      "key": "mountain",
+      "label": "Mountain Ranges",
+      "loc": "Japanese Alps, Nagano",
+      "lat": 36.38,
+      "lon": 137.45,
+      "col": 2,
+      "row": 1,
+      "mean": [
+        29,
+        52,
+        28
+      ],
+      "source": "Sentinel-2 Cloudless / Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 9,
+      "key": "volcanic",
+      "label": "Volcanic Basalt Field",
+      "loc": "Eldhraun Lava Field, Iceland",
+      "lat": 63.75,
+      "lon": -18.18,
+      "col": 3,
+      "row": 1,
+      "mean": [
+        84,
+        86,
+        68
+      ],
+      "source": "Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 10,
+      "key": "scrub",
+      "label": "Dry Scrub & Chaparral",
+      "loc": "Los Padres Chaparral, CA",
+      "lat": 34.74,
+      "lon": -119.55,
+      "col": 4,
+      "row": 1,
+      "mean": [
+        71,
+        65,
+        39
+      ],
+      "source": "Sentinel-2 Cloudless / Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 11,
+      "key": "urban",
+      "label": "Metropolitan Urban",
+      "loc": "Tokyo-Yokohama Fabric, JP",
+      "lat": 35.66,
+      "lon": 139.65,
+      "col": 5,
+      "row": 1,
+      "mean": [
+        90,
+        91,
+        80
+      ],
+      "source": "Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 12,
+      "key": "reclaimed",
+      "label": "Reclaimed Coastal Flats",
+      "loc": "Engineered Flats, UT",
+      "lat": 40.83,
+      "lon": -113.84,
+      "col": 0,
+      "row": 2,
+      "mean": [
+        188,
+        191,
+        180
+      ],
+      "source": "Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 13,
+      "key": "water",
+      "label": "Inland Lake Water",
+      "loc": "Lake Superior Deep Water",
+      "lat": 47.55,
+      "lon": -87.45,
+      "col": 1,
+      "row": 2,
+      "mean": [
+        7,
+        12,
+        18
+      ],
+      "source": "Sentinel-2 Cloudless / Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 14,
+      "key": "generic",
+      "label": "Temperate Plains",
+      "loc": "Palouse Loam Plains, WA",
+      "lat": 46.85,
+      "lon": -117.52,
+      "col": 2,
+      "row": 2,
+      "mean": [
+        94,
+        79,
+        48
+      ],
+      "source": "Sentinel-2 Cloudless / Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 15,
+      "key": "snow",
+      "label": "Glacier & Snowfield",
+      "loc": "Aletsch Glacier, Switzerland",
+      "lat": 46.46,
+      "lon": 8.05,
+      "col": 3,
+      "row": 2,
+      "mean": [
+        152,
+        156,
+        139
+      ],
+      "source": "Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 16,
+      "key": "alpine",
+      "label": "High Alpine Peaks",
+      "loc": "Pennine Alps, Switzerland",
+      "lat": 46.02,
+      "lon": 7.72,
+      "col": 4,
+      "row": 2,
+      "mean": [
+        133,
+        140,
+        118
+      ],
+      "source": "Sentinel-2 Cloudless / Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 17,
+      "key": "plateau",
+      "label": "Sandstone Plateau / Mesa",
+      "loc": "Canyonlands Plateau, UT",
+      "lat": 38.42,
+      "lon": -109.82,
+      "col": 5,
+      "row": 2,
+      "mean": [
+        161,
+        109,
+        65
+      ],
+      "source": "Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 18,
+      "key": "canyon",
+      "label": "Canyon & Badlands",
+      "loc": "Grand Canyon, AZ",
+      "lat": 36.12,
+      "lon": -112.14,
+      "col": 0,
+      "row": 3,
+      "mean": [
+        97,
+        73,
+        36
+      ],
+      "source": "Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 19,
+      "key": "valley",
+      "label": "Alluvial River Valley",
+      "loc": "Waikato River Lowlands, NZ",
+      "lat": -37.78,
+      "lon": 175.4,
+      "col": 1,
+      "row": 3,
+      "mean": [
+        44,
+        61,
+        34
+      ],
+      "source": "Sentinel-2 Cloudless / Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 20,
+      "key": "volcano",
+      "label": "Volcanic Slopes",
+      "loc": "Mount Etna Cone, Sicily",
+      "lat": 37.752,
+      "lon": 14.995,
+      "col": 2,
+      "row": 3,
+      "mean": [
+        65,
+        72,
+        51
+      ],
+      "source": "Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 21,
+      "key": "dunes",
+      "label": "Desert Sand Dunes",
+      "loc": "Namib Sand Sea, Namibia",
+      "lat": -24.75,
+      "lon": 15.32,
+      "col": 3,
+      "row": 3,
+      "mean": [
+        129,
+        70,
+        36
+      ],
+      "source": "Sentinel-2 Cloudless / Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 22,
+      "key": "downtown",
+      "label": "Downtown High-Rise Core",
+      "loc": "Midtown Manhattan, NY",
+      "lat": 40.755,
+      "lon": -73.988,
+      "col": 4,
+      "row": 3,
+      "mean": [
+        93,
+        100,
+        84
+      ],
+      "source": "Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 23,
+      "key": "suburbs",
+      "label": "Leafy Suburban Grid",
+      "loc": "Eastern Melbourne, AU",
+      "lat": -37.84,
+      "lon": 145.12,
+      "col": 5,
+      "row": 3,
+      "mean": [
+        90,
+        91,
+        75
+      ],
+      "source": "Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 24,
+      "key": "taiga",
+      "label": "Boreal Forest / Taiga",
+      "loc": "Boreal Spruce Forest, BC",
+      "lat": 54.25,
+      "lon": -122.75,
+      "col": 0,
+      "row": 4,
+      "mean": [
+        21,
+        37,
+        18
+      ],
+      "source": "Sentinel-2 Cloudless / Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 25,
+      "key": "tundra",
+      "label": "Subarctic Tundra",
+      "loc": "Cairngorms Plateau, Scotland",
+      "lat": 57.08,
+      "lon": -3.66,
+      "col": 1,
+      "row": 4,
+      "mean": [
+        41,
+        41,
+        24
+      ],
+      "source": "Sentinel-2 Cloudless / Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 26,
+      "key": "snowplain",
+      "label": "Snowy Plains",
+      "loc": "Columbia Icefield, Canada",
+      "lat": 52.18,
+      "lon": -117.31,
+      "col": 2,
+      "row": 4,
+      "mean": [
+        180,
+        181,
+        172
+      ],
+      "source": "Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 27,
+      "key": "ice",
+      "label": "Glacial Ice Sheet",
+      "loc": "Perito Moreno Glacier, AR",
+      "lat": -50.49,
+      "lon": -73.17,
+      "col": 3,
+      "row": 4,
+      "mean": [
+        175,
+        184,
+        185
+      ],
+      "source": "Esri World Imagery / AWS SRTM DEM"
+    },
+    {
+      "id": 28,
+      "key": "woodland",
+      "label": "Temperate Woodland",
+      "loc": "Blue Ridge Woodland, VA",
+      "lat": 38.52,
+      "lon": -78.42,
+      "col": 4,
+      "row": 4,
+      "mean": [
+        23,
+        42,
+        21
+      ],
+      "source": "Sentinel-2 Cloudless / Esri World Imagery / AWS SRTM DEM"
+    }
+  ],
+  "stamps": [
+    {
+      "id": "japanese_alps",
+      "name": "Japanese Alps Massif",
+      "loc": "Kamikochi / Yarigatake, JP",
+      "lat": 36.33,
+      "lon": 137.65,
+      "z": 10,
+      "biome": "mountain",
+      "mode": "raise",
+      "strength": 1,
+      "col": 0,
+      "row": 0
+    },
+    {
+      "id": "mt_fuji",
+      "name": "Mt. Fuji Stratovolcano",
+      "loc": "Mount Fuji, Japan",
+      "lat": 35.36,
+      "lon": 138.73,
+      "z": 10,
+      "biome": "volcano",
+      "mode": "raise",
+      "strength": 1,
+      "col": 1,
+      "row": 0
+    },
+    {
+      "id": "yosemite_valley",
+      "name": "Yosemite Glacial Valley",
+      "loc": "Yosemite Nat. Park, CA",
+      "lat": 37.74,
+      "lon": -119.58,
+      "z": 11,
+      "biome": "alpine",
+      "mode": "raise",
+      "strength": 0.95,
+      "col": 2,
+      "row": 0
+    },
+    {
+      "id": "grand_canyon",
+      "name": "Grand Canyon Gorge",
+      "loc": "Grand Canyon, AZ",
+      "lat": 36.1,
+      "lon": -112.11,
+      "z": 10,
+      "biome": "canyon",
+      "mode": "carve",
+      "strength": 0.85,
+      "col": 3,
+      "row": 0
+    },
+    {
+      "id": "utah_mesa",
+      "name": "Sandstone Mesa & Buttes",
+      "loc": "Canyonlands, UT",
+      "lat": 38.43,
+      "lon": -109.84,
+      "z": 10,
+      "biome": "plateau",
+      "mode": "raise",
+      "strength": 0.85,
+      "col": 0,
+      "row": 1
+    },
+    {
+      "id": "southern_alps",
+      "name": "NZ Southern Alps Ridge",
+      "loc": "Aoraki / Mt. Cook, NZ",
+      "lat": -43.6,
+      "lon": 170.14,
+      "z": 10,
+      "biome": "alpine",
+      "mode": "raise",
+      "strength": 1,
+      "col": 1,
+      "row": 1
+    },
+    {
+      "id": "milford_fjord",
+      "name": "Fjord Peaks & Cirques",
+      "loc": "Fiordland, New Zealand",
+      "lat": -44.67,
+      "lon": 167.92,
+      "z": 10,
+      "biome": "mountain",
+      "mode": "raise",
+      "strength": 0.95,
+      "col": 2,
+      "row": 1
+    },
+    {
+      "id": "hawaii_shield",
+      "name": "Volcanic Shield Caldera",
+      "loc": "Mauna Loa, Hawaii",
+      "lat": 19.47,
+      "lon": -155.6,
+      "z": 10,
+      "biome": "volcanic",
+      "mode": "raise",
+      "strength": 0.9,
+      "col": 3,
+      "row": 1
+    },
+    {
+      "id": "big_sur_coast",
+      "name": "Coastal Mountain Range",
+      "loc": "Santa Lucia / Big Sur, CA",
+      "lat": 36.15,
+      "lon": -121.62,
+      "z": 10,
+      "biome": "hills",
+      "mode": "raise",
+      "strength": 0.85,
+      "col": 0,
+      "row": 2
+    },
+    {
+      "id": "scottish_highlands",
+      "name": "Rolling Highlands & Glens",
+      "loc": "Glencoe Highlands, UK",
+      "lat": 56.67,
+      "lon": -5.02,
+      "z": 10,
+      "biome": "hills",
+      "mode": "raise",
+      "strength": 0.75,
+      "col": 1,
+      "row": 2
+    },
+    {
+      "id": "crater_lake",
+      "name": "Volcanic Caldera Rim",
+      "loc": "Crater Lake, OR",
+      "lat": 42.94,
+      "lon": -122.11,
+      "z": 11,
+      "biome": "volcano",
+      "mode": "raise",
+      "strength": 0.9,
+      "col": 2,
+      "row": 2
+    },
+    {
+      "id": "appalachian_ridges",
+      "name": "Folded Forested Ridges",
+      "loc": "Blue Ridge Mountains, VA",
+      "lat": 38.52,
+      "lon": -78.42,
+      "z": 10,
+      "biome": "forest",
+      "mode": "raise",
+      "strength": 0.7,
+      "col": 3,
+      "row": 2
+    }
+  ]
+}

@@ -54,15 +54,16 @@ void main(){ivec2 c=ivec2(gl_FragCoord.xy);int t=int(texelFetch(uTerr,c,0).r);
 }`;
 
     const FS_TERRAIN = GLSL_COMMON + `
-uniform usampler2D uProv;uniform sampler2D uPal,uBlend,uEnv,uEnv2,uVol,uN,uTown;uniform sampler2DArray uMat;
-uniform vec4 uFlags,uSun,uStyle;uniform ivec2 uMapI;uniform float uBorderPx,uShowBlend,uViewMode;
+uniform usampler2D uProv,uTerr;
+uniform sampler2D uPal,uBlend,uEnv,uEnv2,uVol,uN,uTown;
+uniform sampler2DArray uMat,uGeoMacro,uGeoMeso,uGeoMicro,uGeoDem;
+uniform vec4 uFlags,uSun,uStyle,uGeoReady;
+uniform ivec2 uMapI;
+uniform float uBorderPx,uShowBlend,uViewMode;
 out vec4 o;
 float gPc,gShade=1.; /* cells per pixel; how shaded the ground is, handed on to the city drawn over it */
 const mat2 R1=mat2(.8,-.6,.6,.8),R2=mat2(.28,.96,-.96,.28);
-/* the shared noise picture (see makeNoise): r, b = two smooth fields with evenly spread values, g = tree crowns, a = grain.
-   Its mipmaps do the filtering, so detail smaller than a pixel averages out instead of speckling */
-/* (the last few of those have only a handful of pixels and would show as a weave, so they are skipped quickly) */
-vec4 nz(vec2 q,float sc){float l=log2(max(gPc*sc*256.,1e-6));return textureLod(uN,q*sc,mix(l,8.,smoothstep(2.4,4.3,l)));}
+
 /* cubic B-spline from four bilinear taps */
 void bsw(vec2 q,out vec2 i,out vec2 s0,out vec2 a,out vec2 b){i=floor(q);vec2 f=q-i,g=1.-f;vec2 w0=g*g*g/6.,w1=(4.-6.*f*f+3.*f*f*f)/6.,w3=f*f*f/6.;s0=w0+w1;a=i-1.+w1/s0;b=i+1.+w3/(1.-s0);}
 vec4 bsp(sampler2D T,vec2 uv){vec2 sz=vec2(textureSize(T,0)),i,s,a,b;bsw(uv*sz-.5,i,s,a,b);a=(a+.5)/sz;b=(b+.5)/sz;
@@ -72,8 +73,8 @@ vec4 mat(int layer,vec2 uv,float lod){float l=floor(lod);vec4 r=vec4(0.);int n=2
     r+=w*mix(mix(textureLod(uMat,vec3(b,z),L),textureLod(uMat,vec3(a.x,b.y,z),L),s.x),mix(textureLod(uMat,vec3(b.x,a.y,z),L),textureLod(uMat,vec3(a,z),L),s.x),s.y);}
   return r;}
 int tl(ivec2 i){return int(texelFetch(uProv,clamp(i,ivec2(0),uMapI-1),0).r);}
-/* which province this is, by a bell-weighted vote of the 6 Ã— 6 cells around (so borders painted in square cells come out
-   as smooth lines), and about how far away the border is, in cells */
+int trAt(vec2 p){return int(texelFetch(uTerr,clamp(ivec2(floor(p)),ivec2(0),uMapI-1),0).r);}
+/* smooth province vote over 6x6 cells */
 int vote(vec2 p,out float away){
   vec2 q=p-.5;ivec2 i=ivec2(floor(q));away=9.;int a=tl(ivec2(floor(p))),b=-1,c=-1;
   if(tl(i+ivec2(-2,-2))==a&&tl(i+ivec2(3,-2))==a&&tl(i+ivec2(-2,3))==a&&tl(i+3)==a&&tl(i+ivec2(0,-2))==a&&tl(i+ivec2(0,3))==a&&tl(i+ivec2(-2,0))==a&&tl(i+ivec2(3,0))==a)return a;
@@ -81,15 +82,129 @@ int vote(vec2 p,out float away){
   if(C>B){float s=B;B=C;C=s;int v=b;b=c;c=v;}away=abs(A-B)/t*1.7;return B>A?b:a;
 }
 vec2 g2(ivec2 i){float a=h21(i)*6.2831853;return vec2(cos(a),sin(a));}
-/* gradient noise and its exact slope */
+/* analytic non-repeating gradient noise + exact slope */
 vec3 gnd(vec2 p){vec2 i=floor(p),f=p-i;ivec2 I=ivec2(i);vec2 u=f*f*f*(f*(f*6.-15.)+10.),du=30.*f*f*(f*(f-2.)+1.);
   vec2 ga=g2(I),gb=g2(I+ivec2(1,0)),gc=g2(I+ivec2(0,1)),gd=g2(I+ivec2(1,1));
   float va=dot(ga,f),vb=dot(gb,f-vec2(1.,0.)),vc=dot(gc,f-vec2(0.,1.)),vd=dot(gd,f-1.),k=va-vb-vc+vd;
   return vec3(va+u.x*(vb-va)+u.y*(vc-va)+u.x*u.y*k,ga+u.x*(gb-ga)+u.y*(gc-ga)+u.x*u.y*(ga-gb-gc+gd)+du*(u.yx*k+vec2(vb,vc)-va));}
 
+/* ---------- Hexagonal Stochastic Tiling for Real-World Satellite & SRTM DEM Atlases ----------
+   Blends 3 randomly offset, rotated, mirrored & subtly scale-jittered copies of each real-world tile across
+   an organically warped simplex lattice using exact analytical derivatives (textureGrad) -> ZERO grid repetition,
+   ZERO angular hex seams, and crisp hardware mipmapping + anisotropic filtering across every zoom (0.15x..4500x). */
+vec3 hexColor(sampler2DArray T,float layer,vec2 p,float invScale,float pc){
+  vec2 uv=p*invScale;
+  vec2 dx=vec2(pc*invScale,0.),dy=vec2(0.,-pc*invScale);
+  const mat2 M=mat2(1.,0.,-.57735027,1.15470054);
+  vec2 s=M*(uv*1.7320508),i=floor(s),f=fract(s);
+  vec2 v1,v2,v3;vec3 w;
+  if(f.x+f.y<1.){v1=i;v2=i+vec2(1.,0.);v3=i+vec2(0.,1.);w=vec3(1.-f.x-f.y,f.x,f.y);}
+  else{v1=i+vec2(1.,1.);v2=i+vec2(1.,0.);v3=i+vec2(0.,1.);w=vec3(f.x+f.y-1.,1.-f.y,1.-f.x);}
+  /* Organic soft blend weights (smoothstep + subtle low-freq breakup) -> completely hides triangle lattice edges */
+  float brk=(vn(uv*2.7+vec2(4.1,9.3))-.5)*.28;
+  w=clamp(w+vec3(brk,-brk*.6,-brk*.4)*min(w*2.6,vec3(1.)),0.,1.);
+  w=pow(w,vec3(1.65));
+  w/=(w.x+w.y+w.z+1e-5);
+  vec3 c=vec3(0.);
+  vec2 vs[3]=vec2[3](v1,v2,v3);float ws[3]=float[3](w.x,w.y,w.z);
+  int n3=3+LOOP0;
+  for(int k=0;k<n3;k++){
+    if(ws[k]<.004)continue;
+    ivec2 iv=ivec2(vs[k]);
+    vec2 off=vec2(h21(iv+ivec2(17,53)),h21(iv+ivec2(97,131)));
+    float ang=h21(iv+ivec2(211,307))*6.2831853,ca=cos(ang),sa=sin(ang);
+    float flip=h21(iv+ivec2(379,419))>.5?-1.:1.;
+    float sc=.88+.24*h21(iv+ivec2(503,541));
+    mat2 R=mat2(ca*flip,-sa,sa*flip,ca)*sc;
+    c+=ws[k]*textureGrad(T,vec3(R*uv+off,layer),R*dx,R*dy).rgb;
+  }
+  return c;
+}
+/* Same hex-tiling for real SRTM DEM normal+height maps, rotating & un-mirroring tangent slopes BACK into world space
+   so every mountain ridge & canyon catches sunlight from the exact global sun azimuth. */
+vec3 hexDem(float layer,vec2 p,float invScale,float pc){
+  vec2 uv=p*invScale;
+  vec2 dx=vec2(pc*invScale,0.),dy=vec2(0.,-pc*invScale);
+  const mat2 M=mat2(1.,0.,-.57735027,1.15470054);
+  vec2 s=M*(uv*1.7320508),i=floor(s),f=fract(s);
+  vec2 v1,v2,v3;vec3 w;
+  if(f.x+f.y<1.){v1=i;v2=i+vec2(1.,0.);v3=i+vec2(0.,1.);w=vec3(1.-f.x-f.y,f.x,f.y);}
+  else{v1=i+vec2(1.,1.);v2=i+vec2(1.,0.);v3=i+vec2(0.,1.);w=vec3(f.x+f.y-1.,1.-f.y,1.-f.x);}
+  float brk=(vn(uv*2.7+vec2(4.1,9.3))-.5)*.28;
+  w=clamp(w+vec3(brk,-brk*.6,-brk*.4)*min(w*2.6,vec3(1.)),0.,1.);
+  w=pow(w,vec3(1.65));
+  w/=(w.x+w.y+w.z+1e-5);
+  vec2 nSum=vec2(0.);float hSum=0.;
+  vec2 vs[3]=vec2[3](v1,v2,v3);float ws[3]=float[3](w.x,w.y,w.z);
+  int n3=3+LOOP0;
+  for(int k=0;k<n3;k++){
+    if(ws[k]<.004)continue;
+    ivec2 iv=ivec2(vs[k]);
+    vec2 off=vec2(h21(iv+ivec2(17,53)),h21(iv+ivec2(97,131)));
+    float ang=h21(iv+ivec2(211,307))*6.2831853,ca=cos(ang),sa=sin(ang);
+    float flip=h21(iv+ivec2(379,419))>.5?-1.:1.;
+    float sc=.88+.24*h21(iv+ivec2(503,541));
+    mat2 R=mat2(ca*flip,-sa,sa*flip,ca)*sc;
+    mat2 RT=mat2(ca,sa,-sa,ca);
+    vec3 d=textureGrad(uGeoDem,vec3(R*uv+off,layer),R*dx,R*dy).rgb;
+    vec2 nxy=(d.rg*2.-1.);nxy.x*=flip;
+    nSum+=ws[k]*(RT*nxy);
+    hSum+=ws[k]*d.b;
+  }
+  return vec3(nSum,hSum);
+}
+
+/* Sample a terrain ID across Macro (orbital ~45km), Meso (regional ~9.6km), and Micro (aerial ~1.25km) real satellite atlases + real SRTM DEM */
+vec3 sampleGeo(int tid,vec2 p,float pc,out vec2 dSlope,out float dH,out float dWeight){
+  vec4 meta=texelFetch(uPal,ivec2(tid,7),0);
+  float lay=floor(meta.r*255.+.5);
+  float customTint=meta.g;
+  dWeight=meta.b;
+  float expGain=.72+meta.a*1.15;
+
+  /* True physical scaling matched to Vennsa cell size (~0.713 km/cell) -> zero crowding or landmark repetition */
+  vec3 mac=hexColor(uGeoMacro,lay,p,1./64.,pc);
+  vec3 col=mac;
+  float wMeso=uGeoReady.y*smoothstep(.32,.06,pc);
+  if(wMeso>.005){
+    vec3 mes=hexColor(uGeoMeso,lay,p,1./13.5,pc);
+    col=mix(col,mes,wMeso);
+  }
+  float wMicro=uGeoReady.z*smoothstep(.040,.0065,pc);
+  if(wMicro>.005){
+    vec3 mic=hexColor(uGeoMicro,lay,p,1./1.75,pc);
+    /* keep subtle macro tone variation even at tree-top zoom so regions never feel flat */
+    float mL=max(dot(mac,vec3(.3,.59,.11)),.06);
+    vec3 rhythm=mix(vec3(1.),clamp(mac/mL,vec3(.80),vec3(1.22)),.18);
+    col=mix(col,mic*rhythm,wMicro);
+  }
+
+  /* Gentle daylight exposure balance + optional custom user-terrain tint */
+  col=pow(max(col,vec3(0.)),vec3(.92))*expGain;
+  if(customTint>.02){
+    vec3 palC=texelFetch(uPal,ivec2(tid,0),0).rgb;
+    float lum=max(dot(col,vec3(.3,.59,.11)),.05);
+    col=mix(col,palC*clamp(lum*2.1,.45,1.45),customTint);
+  }
+
+  dSlope=vec2(0.);dH=.5;
+  if(uGeoReady.w>.5&&dWeight>.01){
+    vec3 dm=hexDem(lay,p,1./54.,pc);
+    dSlope=dm.xy;dH=dm.z;
+    float wFine=smoothstep(.36,.035,pc);
+    if(wFine>.01){
+      vec3 df=hexDem(lay,p,1./13.,pc);
+      dSlope=mix(dSlope,dSlope*.55+df.xy*.75,wFine);
+      dH=mix(dH,dH*.6+df.z*.4,wFine);
+    }
+    dSlope*=dWeight*1.85;
+  }
+  return clamp(col,0.,1.);
+}
+
 /* the elevation layer: whole levels in r, 256ths of a level in a */
 float evOf(vec4 e){return (e.r*255.+e.a*.99609-128.)/127.;}
-/* ground height h, its slope g (per cell), how mountainous it is here (M), and gx: the slope to shade by */
+/* Macro elevation from Vennsa's real 16-bit smoothed DEM (uEnv) + volcano cones (uVol) — ZERO fake sponge bumps on flat ground! */
 float height(vec2 p,out vec2 g,out vec2 gx,out float M,out vec4 rel,out float cone,out float broad,out float lay){
   float pc=gPc,H[3],Q[3],E[3];rel=vec4(0.);cone=0.;broad=0.;
   int n=3+LOOP0;
@@ -98,39 +213,24 @@ float height(vec2 p,out vec2 g,out vec2 gx,out float M,out vec4 rel,out float co
     vec4 a=mat(5,uv,1.4);float wt=max(mat(0,uv,1.4).a,.02);a/=wt;
     float ev=evOf(bsp(uEnv,uv));vec2 v=bsp(uVol,uv).rg;
     float hv=2.+10.*v.y,vol=hv*v.x*sqrt(v.x+1e-4)-hv*.3*smoothstep(.8,.98,v.x);
-    /* a terrain type brings its own height (a plateau stands up, a canyon lies low) only where no heights are given */
-    E[k]=ev*2.6+max(ev,0.)*ev*1.6;H[k]=(a.b-.5)*4.6*(1.-.92*smoothstep(.015,.1,abs(ev)))+E[k]+vol;Q[k]=clamp(a.r*.95+max(0.,ev-.1)*1.25+v.x*v.y*.5,0.,1.7);
+    E[k]=ev*2.6+max(ev,0.)*ev*1.6;
+    H[k]=(a.b-.5)*4.2*(1.-.92*smoothstep(.015,.1,abs(ev)))+E[k]+vol;
+    Q[k]=clamp(a.r*.95+max(0.,ev-.1)*1.25+v.x*v.y*.5,0.,1.7);
     if(k==0){rel=a;cone=v.x;broad=ev;}
   }
-  float h=H[0];M=Q[0];g=vec2(H[1]-H[0],H[2]-H[0]);vec2 gM=vec2(Q[1]-Q[0],Q[2]-Q[0]),ge=vec2(E[1]-E[0],E[2]-E[0]);
-  /* real slopes are far too gentle to see from this high up. Like a printed relief map, stretch them for the shading, the
-     gentle ones a lot and the steep ones hardly, and more the further out the view is */
-  float ex=mix(1.6,15.,smoothstep(-7.5,-.5,log2(pc)));vec2 gs=ge*(ex/(1.+length(ge)*ex*.95)-1.);
-  lay=mix(1.,smoothstep(.012,.05,length(ge)),smoothstep(0.,.012,abs(broad))); /* 0 on plains whose heights are given: no contour lines round invented bumps */
-  float own=mix(1.,.3,smoothstep(.06,.3,broad)); /* the big shapes are already in the elevation layer there */
-  /* large shapes: rolling ground, hills, and rounded mountain ridges */
-  float amp[6]=float[6](.16,1.15*rel.g,.42*rel.g,1.75,.85,.4),lam[6]=float[6](11.,6.6,2.9,15.,7.1,3.4);
-  int nR=6+LOOP0;
-  for(int i=0;i<nR;i++){
-    float a=amp[i],l=lam[i],w=1.-smoothstep(.25,.6,pc/l);bool rd=i>=3;if(rd)a*=M*(i<5?own:1.);if(a*w<.004)continue;
-    mat2 R=(i&1)==0?R1:R2;vec3 d=gnd(R*p/l+float(i)*7.7);d.yz=d.yz*R/l;a*=w;
-    if(rd){float r=sqrt(4.*d.x*d.x+.035),v=1.-r;h+=a*v;g+=a*(-4.*d.x/r)*d.yz+gM*(a/max(M,.05))*v;}else{h+=a*d.x;g+=a*d.yz;}
+  float h=H[0];M=Q[0];g=vec2(H[1]-H[0],H[2]-H[0]);vec2 ge=vec2(E[1]-E[0],E[2]-E[0]);
+  float ex=mix(1.5,14.,smoothstep(-7.5,-.5,log2(pc)));vec2 gs=ge*(ex/(1.+length(ge)*ex*.95)-1.);
+  lay=mix(1.,smoothstep(.01,.045,length(ge)),smoothstep(0.,.012,abs(broad)));
+  /* Only when real SRTM DEM atlas hasn't loaded yet, add gentle fallback ridge relief where mountainous */
+  if(uGeoReady.w<.5&&M>.08){
+    vec3 d=gnd(R1*p/9.5);d.yz=d.yz*R1/9.5;
+    float r=sqrt(4.*d.x*d.x+.04),v=1.-r;
+    h+=M*.9*v;g+=M*.9*(-4.*d.x/r)*d.yz;
   }
-  /* erosion: gullies that run straight down the slope they are cut into, each size branching off the one before */
-  float am=.125*(M+.35*rel.g),f=.3;
-  if(am>.008){int nE=5+LOOP0;for(int e=0;e<nE;e++){
-    float w=1.-smoothstep(.07,.34,pc*f);if(w<=0.)break;
-    vec2 d=vec2(-g.y,g.x)+vec2(-ge.y,ge.x)*4.;d/=max(length(d),.3);vec2 q=p*f+float(e)*3.71,ip=floor(q),fp=q-ip;float vc=0.,vs=0.,wt=0.;int n9=9+LOOP0;
-    for(int k=0;k<n9;k++){vec2 of=vec2(float(k%3-1),float(k/3-1));ivec2 c=ivec2(ip+of);vec2 pp=fp-of-vec2(h21(c),h21(c+ivec2(57,113)));float ww=exp(-2.4*dot(pp,pp)),ph=dot(pp,d)*6.2831853;vc+=cos(ph)*ww;vs+=sin(ph)*ww;wt+=ww;}
-    float a=am*w/wt;h+=a*vc;g-=a*vs*f*6.2831853*d;am*=.4;f*=2.03;
-  }}
-  /* dunes: soft crests across the wind */
-  if(rel.a>.01){float w=1.-smoothstep(.25,.7,pc);vec4 n1=nz(p,1./21.);float ph=(dot(p,vec2(.94,.34))/1.7+(n1.r+n1.b)*.9)*6.2831853,a=rel.a*.11*w;h+=a*sin(ph);g+=a*cos(ph)*3.7*vec2(.94,.34);}
   h*=uSun.w;gx=(g+gs)*uSun.w;g*=uSun.w;return h;
 }
 
-/* two smooth fields that never repeat, for differences over tens of kilometres (the noise picture would show its tiling) */
-vec4 big(vec2 p){float a=fbm(p/64.,gPc/64.,3),b=fbm(R2*p/64.+17.3,gPc/64.,3);return clamp((vec4(a,0.,b,0.)-.5)*2.1+.5,0.,1.);}
+vec4 big(vec2 p){float a=fbm(p/72.,gPc/72.,3),b=fbm(R2*p/72.+17.3,gPc/72.,3);return clamp((vec4(a,0.,b,0.)-.5)*1.9+.5,0.,1.);}
 vec3 topoRamp(float h){
   float t=clamp((h+1.5)/8.5,0.,1.);
   if(t<.22)return mix(vec3(.68,.82,.68),vec3(.85,.89,.72),t/.22);
@@ -140,96 +240,133 @@ vec3 topoRamp(float h){
 }
 vec3 ocean(vec2 p,float d){
   if(uViewMode>.5&&uViewMode<1.5||uViewMode>2.5){vec3 deepM=uViewMode>3.5?vec3(.74,.86,.93):vec3(.66,.83,.88);return mix(vec3(.77,.90,.94),deepM,smoothstep(0.,4.5,d));}
-  vec4 a=big(p),b=nz(R1*p+a.rb*9.,1./47.),c=nz(R2*p+a.br*3.,1./9.);
-  vec3 deep=mix(DEEPA,DEEPB,a.r*.7+b.b*.3);
-  /* the shelf is wider here and narrower there; colour runs from pale surf through turquoise into the deep */
-  float w=.5+1.5*a.b*b.r+.35*c.r,x=max(0.,d)/w;
+  vec4 a=big(p);
+  float w1=fbm(R1*p/28.,gPc/28.,3),w2=fbm(R2*p/5.5,gPc/5.5,3);
+  vec3 deep=mix(DEEPA,DEEPB,a.r*.65+w1*.35);
+  float w=.55+1.35*a.b*w1+.28*w2,x=max(0.,d)/w;
   vec3 col=mix(mix(SHELF,MIDW,smoothstep(0.,1.5,x)),deep,smoothstep(.8,5.5,x));
-  col=mix(col,SURF,.26*(1.-smoothstep(0.,.55,d)));
-  return mix(col,vec3(.84,.90,.90),.55*(1.-smoothstep(0.,.07,d))*smoothstep(.35,.7,nz(p,1.1).r));
+  col=mix(col,SURF,.24*(1.-smoothstep(0.,.52,d)));
+  float foam=fbm(p*2.6,gPc*2.6,3);
+  return mix(col,vec3(.86,.91,.91),.52*(1.-smoothstep(0.,.065,d))*smoothstep(.38,.72,foam));
 }
 
 vec3 landCol(vec2 p,float pc,float s){
   bool sat=uViewMode<.5||uViewMode>1.5&&uViewMode<2.5,topo=uViewMode>2.5&&uViewMode<3.5;
   vec2 uv=p/uMap;float bl=texture(uBlend,uv).r;
   vec2 g,gx;float M,cone,broad,lay;vec4 rel;float h=height(p,g,gx,M,rel,cone,broad,lay);float sl=length(g);
-  vec4 nA=big(p),nB=nz(R1*p+nA.rb*7.,1./8.3),nC=nz(R2*p+nB.rb*.5,1./1.9),nD=nz(R1*p,2.3);
-  vec3 c=sat?vec3(.545,.555,.41):vec3(.95,.94,.91);float water=0.,urb=0.,can=0.;
-  /* how built-up it is round here: fields and woods give way to town over the last kilometre */
-  float town=sat?smoothstep(.02,.75,bsp(uTown,uv).r+(nC.r-.5)*.12):0.;
+  vec4 nA=big(p);
+  vec3 c=sat?vec3(.32,.40,.26):vec3(.95,.94,.91);float water=0.,urb=0.,can=0.;
+  float town=sat?smoothstep(.02,.75,bsp(uTown,uv).r):0.;
   vec3 env=(bsp(uEnv,uv).rgb*255.-128.)/127.;vec2 env2=bsp(uEnv2,uv).rg;float tempC=-25.+env2.r*65.,snow=env2.g;
+  vec2 demSlope=vec2(0.);float demH=.5;
+
   if(uFlags.x>.5||uViewMode>2.5){
-    /* borders between terrain types wander at every scale and are as wide as the softness setting (or the blend brush) asks */
-    vec2 wv=(nB.rb-.5)*1.5+(nC.rb-.5)*.75+(nD.rb-.5)*.2;vec2 pw=p+wv*(.75+bl*3.2);
-    float lod=clamp(log2(max((.9+bl*12.)*uStyle.x,1.)),0.,5.);vec4 m[5];int n5=5+LOOP0;for(int i=0;i<n5;i++)m[i]=mat(i,pw/uMap,lod);
-    float iw=1./max(m[0].a,.004);for(int i=0;i<n5;i++)m[i]*=iw;
-    vec3 colA=m[0].rgb;water=m[4].r;float mid=water;urb=m[4].b;
-    float wa=max(fwidth(water),.02);water=smoothstep(.5-wa,.5+wa,water+(nC.r-.5)*.16);
-    if(!sat){c=topo?topoRamp(h):uViewMode>3.5?vec3(.95,.94,.91):colA;}
-    else{
-      float vf=clamp(m[1].a*(nA.r*.75+nB.b*.55-.18+env.b*.6-env.g*.2),0.,1.);
-      c=mix(colA,m[1].rgb,vf);
-      c*=.93+.09*nB.r+.05*nC.b;c*=vec3(1.)+(nA.b-.5)*vec3(.10,.03,-.09);
-      if(env.g<-.08)c=mix(c,c*vec3(1.13,1.04,.84),clamp((-env.g-.08)*.8,0.,.55));
-      if(env.g>.08)c=mix(c,c*vec3(.88,1.04,.86),clamp((env.g-.08)*.7,0.,.45));
-      /* farmland: parcels of a few hundred metres, split into strips; at the edges whole parcels drop out */
-      float farm=m[3].r*(1.-town);
-      if(farm>.02){
-        vec2 q=mat2(.94,-.34,.34,.94)*p*vec2(.86,1.15),id=floor(q),f=q-id;ivec2 I=ivec2(id);float r0=h21(I),r1=h21(I+ivec2(31,7));bool tr=r0>.5;float nS=1.+floor(r1*3.99),x=(tr?f.x:f.y)*nS,st=floor(x);x-=st;
-        float r2=h21(I*5+ivec2(int(st),91)),lf=1.-smoothstep(.12,.55,pc),e=min(min(x,1.-x)/nS,min(tr?f.y:f.x,1.-(tr?f.y:f.x)));
-        vec3 v=r2<.2?vec3(.80,.90,.74):r2<.42?vec3(1.):r2<.6?vec3(1.17,1.09,.94):r2<.78?vec3(1.09,.97,.86):vec3(.90,1.,.88);
-        vec3 fc=c*mix(vec3(1.),v,lf)*(1.-.2*lf*(1.-smoothstep(.008,.02+pc,e)));fc*=1.+.05*lf*(1.-smoothstep(.01,.03,pc))*sin((tr?f.x:f.y)*380.);
-        c=mix(c,fc,smoothstep(r1*.7+.02,r1*.7+.16,farm)*(1.-smoothstep(.35,.9,sl)));
+    /* Non-repeating analytic domain warp for organic biome boundaries (zero tiling grid!) */
+    vec2 wv=gnd(p/14.).yz*.85+gnd(p/4.2+11.3).yz*.32+gnd(p/1.3-7.1).yz*.08;
+    vec2 pw=p+wv*(.42+bl*2.2+uStyle.x*.32);
+    float lod=clamp(log2(max((.9+bl*12.)*uStyle.x,1.)),0.,5.);
+    vec4 m0=mat(0,pw/uMap,lod),m4=mat(4,pw/uMap,lod),m2=mat(2,pw/uMap,lod);
+    float iw=1./max(m0.a,.004);m0*=iw;m4*=iw;m2*=iw;
+    water=m4.r;float mid=water;urb=m4.b;can=m2.a*(1.-.72*town);
+    float wN=fbm(p*1.8,pc*1.8,2);
+    float wa=max(fwidth(water),.02);water=smoothstep(.5-wa,.5+wa,water+(wN-.5)*.14);
+
+    if(!sat){c=topo?topoRamp(h):uViewMode>3.5?vec3(.95,.94,.91):m0.rgb;}
+    else if(uGeoReady.x>.5){
+      /* C1-continuous 3x3 quadratic B-spline lookup over discrete biome IDs -> ZERO stair-stepped edges! */
+      float stp=.75+bl*2.2+uStyle.x*.52;
+      vec2 q=pw/stp-.5,qi=floor(q),qf=q-qi;
+      vec3 wx=vec3(.5*(1.-qf.x)*(1.-qf.x),.5+qf.x-qf.x*qf.x,.5*qf.x*qf.x);
+      vec3 wy=vec3(.5*(1.-qf.y)*(1.-qf.y),.5+qf.y-qf.y*qf.y,.5*qf.y*qf.y);
+      int idA=-1,idB=-1,idC=-1;float wA=0.,wB=0.,wC=0.;
+      int n9=9+LOOP0;
+      for(int k=0;k<n9;k++){
+        int ix=k%3,iy=k/3;
+        float wt=(ix==0?wx.x:ix==1?wx.y:wx.z)*(iy==0?wy.x:iy==1?wy.y:wy.z);
+        if(wt<.001)continue;
+        int id=trAt((qi+vec2(float(ix),float(iy)))*stp+.5);
+        if(idA<0||id==idA){idA=id;wA+=wt;}
+        else if(idB<0||id==idB){idB=id;wB+=wt;}
+        else if(idC<0||id==idC){idC=id;wC+=wt;}
       }
-      /* wetland pools, bare rock on steep ground, dark lava, sand streaks */
-      float wet=m[3].b;if(wet>.02){
-        /* marsh: sodden stretches with pools gathered in them, reed beds between, each pool with a dark wet margin */
-        float tr=smoothstep(.34,.66,nB.b*.62+nA.r*.38),f=nC.r*.46+nB.r*.24+nD.b*.3,th=mix(.74,.575,tr),wd=.035+min(.1,pc*.25);
-        c=mix(c,c*mix(vec3(1.10,1.05,.86),vec3(.80,.91,.86),tr)*(.92+.16*nC.b),wet*.85);
-        c=mix(c,c*vec3(.70,.80,.76),wet*smoothstep(th-.13,th,f)*.85);
-        c=mix(c,vec3(.135,.205,.215),wet*smoothstep(th-wd,th+wd,f)*.72);
+      /* Ensure dominant biome is idA for clean DEM-biased blending */
+      if(wB>wA){int ti=idA;idA=idB;idB=ti;float tw=wA;wA=wB;wB=tw;}
+      if(wC>wB){int ti=idB;idB=idC;idC=ti;float tw=wB;wB=wC;wC=tw;}
+      if(wB>wA){int ti=idA;idA=idB;idB=ti;float tw=wA;wA=wB;wB=tw;}
+      vec2 dA,dB,dC;float hA,hB,hC,dwA,dwB,dwC;
+      c=sampleGeo(idA,p,pc,dA,hA,dwA);
+      demSlope=dA;demH=hA;
+      if(idB>=0&&idB!=idA&&wB>.008){
+        vec3 cB=sampleGeo(idB,p,pc,dB,hB,dwB);
+        float tMix=wB/(wA+wB);
+        float hBias=(hB-hA)*.24*smoothstep(0.,.22,tMix)*smoothstep(1.,.78,tMix);
+        float kB=clamp(smoothstep(.02,.98,tMix+hBias),0.,1.);
+        c=mix(c,cB,kB);
+        demSlope=mix(dA,dB,kB);
+        demH=mix(hA,hB,kB);
       }
-      float rk=clamp(m[3].g*(smoothstep(.45,1.5,sl)+.55*smoothstep(.3,1.1,M))+smoothstep(1.,2.2,sl)*.5,0.,1.)*(.7+.45*nC.r);rk=clamp(rk,0.,1.);
-      vec3 rock=mix(vec3(.46,.425,.375),c,.42)*(.88+.16*nD.r+.1*nC.b);c=mix(c,rock,rk);
-      c=mix(c,vec3(.19,.17,.16)*(.85+.3*nC.r),m[4].a*(.55+.3*nB.r));c*=1.+m[4].g*(nB.r-.5)*.12;
-      /* tree cover breaks up into groves and single clumps where it thins out */
-      c=mix(c,mix(c,vec3(.405,.435,.285)*(.9+.14*nC.b+.08*nD.r),.62),town*(1.-rk)*(1.-m[4].g*.6));
-      can=m[2].a*(1.-rk*.85)*(1.-.72*town);
-      if(can>.01){
-        /* closed forest has a few glades, lying close together; thinner cover opens up more and more */
-        float dn=smoothstep(.55,.95,can);can*=mix(mix(.1,1.75,smoothstep(.36,.7,nB.r*.6+nA.b*.4)),1.,smoothstep(.3,.7,can)); /* scattered trees gather in some places and leave others open */
-        float q=clamp((nB.b*.52+nC.r*.27+nD.b*.21-.5)*2.+.5,0.,1.),lf=smoothstep(.03,.6+1.5*dn,pc),e=can+.07*dn,wd=.13+min(.25,pc*2.),cm=mix(smoothstep(1.-e-wd,1.-e+wd+.08*dn,q),can,lf);cm*=smoothstep(0.,.08,can);
-        vec3 cc=m[2].rgb/max(m[2].a,.01);float cr=nz(p,20.).g,lc=1.-smoothstep(.002,.012,pc),st=nz(R2*p+nB.br*.8,1./3.7).r;
-        /* stands of different age and kind: lighter and yellower broadleaf, darker and bluer conifers */
-        cc*=(.86+.13*nC.b+.13*nD.r)*mix(1.,.62+.62*cr,lc)*(vec3(1.)+(nB.r-.5)*vec3(.16,.05,-.08))*mix(vec3(.90,.94,.98),vec3(1.16,1.10,.98),smoothstep(.3,.7,st*.6+nB.r*.4));c=mix(mix(c,cc,.42*dn),cc,cm);can=cm;
+      if(idC>=0&&idC!=idA&&idC!=idB&&wC>.045){
+        vec3 cC=sampleGeo(idC,p,pc,dC,hC,dwC);
+        float kC=clamp(wC/(wA+wB+wC),0.,.5);
+        c=mix(c,cC,kC);
+        demSlope=mix(demSlope,dC,kC);
+        demH=mix(demH,hC,kC);
       }
-      if(m[3].a>.02)c=mix(c,vec3(.84,.89,.94)*(.94+.08*nC.r),m[3].a*(.6+.3*nB.b));
-      /* painted town (no streets drawn yet): blocks of roofs on a gently winding grid */
-      if(urb>.02){
-        vec2 q=mat2(.95,-.31,.31,.95)*(p+(nA.rb-.5)*5.)*vec2(6.2,8.6),id=floor(q),f=q-id;ivec2 I=ivec2(id);float r0=h21(I),on=smoothstep(r0*.42,r0*.42+.1,urb*1.5);vec2 e=min(f,1.-f)/vec2(6.2,8.6);
-        float lf=1.-smoothstep(.012,.05,pc),st=1.-smoothstep(.0085,.0085+pc+.002,min(e.x,e.y));vec2 u=f*vec2(4.,2.),ui=floor(u),uf=u-ui;float r1=h21(I*7+ivec2(ui)),roof=step(.13,uf.x)*step(uf.x,.9)*step(.2,uf.y)*step(uf.y,.88);
-        vec3 yard=mix(vec3(.38,.42,.29),vec3(.52,.51,.48),smoothstep(.3,.8,urb)),rf=mix(vec3(.46,.40,.36),vec3(.68,.66,.63),r1)*mix(1.,.93,urb);vec3 avg=mix(yard,vec3(.55,.52,.48),.35+.3*urb)*(.92+.16*r0);
-        vec3 near=mix(mix(yard,rf,roof*step(.12,fract(r1*7.3))),vec3(.42,.42,.43),st);c=mix(c,mix(avg,near,lf),on);can*=1.-on;urb=on;
+
+      /* Subtle continent-scale natural climate & biome moisture modulation (analytic non-repeating) */
+      c*=vec3(1.)+(nA.r-.5)*vec3(.06,.04,-.03);
+      if(env.g<-.12)c=mix(c,c*vec3(1.10,1.03,.88),clamp((-env.g-.12)*.55,0.,.35));
+      if(env.g>.12)c=mix(c,c*vec3(.92,1.03,.90),clamp((env.g-.12)*.45,0.,.28));
+      /* Built-up city ground transition: slightly calm forest canopy under placed streets */
+      c=mix(c,mix(c,vec3(.36,.40,.28),.45),town*.55);
+    } else {
+      /* Clean artifact-free fallback for the ~150ms while WebP real-world atlases finish decoding */
+      c=m0.rgb*(.96+.08*nA.r);
+    }
+
+    /* Inland lakes: crisp deep water with pale shallow shoreline */
+    vec3 wc=sat?mix(vec3(.16,.30,.35),mix(vec3(.09,.19,.25),vec3(.12,.23,.29),nA.r),smoothstep(.55,.95,mid)):vec3(.67,.83,.91);
+    if(sat&&tempC<-4.)wc=mix(wc,vec3(.78,.87,.93),smoothstep(-4.,-14.,tempC)*.7);
+    c=mix(c,wc,water);
+
+    /* Real snowpack layer: uses real Aletsch/Columbia glacier satellite texture when loaded */
+    if(snow>.01){
+      float snN=fbm(p/6.,pc/6.,3);
+      float k=clamp(smoothstep(.12,.70,snow+(snN-.5)*.28+(demH-.5)*.16-smoothstep(.7,2.4,sl)*.40),0.,1.)*(1.-water);
+      if(sat){
+        vec3 snCol=uGeoReady.x>.5?hexColor(uGeoMacro,26.,p,1./42.,pc)*1.18:vec3(.91,.935,.965);
+        c=mix(c,clamp(snCol,vec3(.75),vec3(.98)),k*(.90-.45*can-.3*urb));
+      }else if(uViewMode<3.5)c=mix(c,vec3(.94,.97,.99),k*.6);
+    }
+
+    /* Directional sun lighting combining Vennsa macro elevation + REAL SRTM DEM micro-relief */
+    vec2 totalSlope=gx*.62+demSlope*uSun.w*(sat?1.:.28);
+    vec3 L=normalize(uSun.xyz),N=normalize(vec3(-totalSlope,1.));
+    float lit=dot(N,L)/max(L.z,.3);
+    float str=uViewMode>.5&&uViewMode<1.5?.16:uViewMode>3.5?.10:topo?.75:.78;
+    float sh=clamp(mix(1.,lit,str),.40,1.28);
+    float ao=sat?clamp((broad-evOf(textureLod(uEnv,uv,3.)))*2.0+(demH-.5)*.14,-.22,.14):0.;
+    vec3 tint=sat?mix(vec3(.92,.96,1.08),vec3(1.03,1.,.96),smoothstep(.55,1.15,sh)):vec3(1.);
+    gShade=mix(sh*(1.+ao),1.,water);
+    c=mix(c*sh*tint*(1.+ao),c,water);
+    if(sat)c=mix(c,.84+.16*(1.-exp((.84-c)*4.5)),step(.84,c));
+    /* Natural coastal beach strip using real Imperial Sand Dunes imagery on flat shorelines */
+    if(sat){
+      float bN=fbm(p*1.4,pc*1.4,2);
+      float b=(1.-smoothstep(.02,.085+.045*bN,s))*(1.-smoothstep(.75,1.65,sl))*(1.-urb*.8);
+      if(b>.01){
+        vec3 bCol=vec3(.76,.70,.57);
+        if(uGeoReady.y>.5)bCol=hexColor(uGeoMeso,6.,p,1./6.5,pc)*1.12;
+        else if(uGeoReady.x>.5)bCol=hexColor(uGeoMacro,6.,p,1./6.5,pc)*1.12;
+        c=mix(c,bCol,b*.62*(1.-water));
       }
     }
-    /* lakes: deep and even in the middle, paler over the shallows by the shore */
-    vec3 wc=sat?mix(vec3(.19,.33,.36),mix(vec3(.125,.235,.285),vec3(.15,.265,.31),nA.r*.6+nB.r*.4),smoothstep(.55,.95,mid)):vec3(.67,.83,.91);if(sat&&tempC<-4.)wc=mix(wc,vec3(.78,.87,.93),smoothstep(-4.,-14.,tempC)*.7);c=mix(c,wc,water);
-    /* snow lies thick on flat ground, thins on steep slopes and under trees */
-    if(snow>.01){float k=clamp(smoothstep(.12,.7,snow+(nB.r-.5)*.26+(nC.b-.5)*.1-smoothstep(.7,2.4,sl)*.42),0.,1.)*(1.-water);if(sat)c=mix(c,vec3(.91,.935,.965)*(.97+.05*nC.r),k*(.93-.5*can-.3*urb));else if(uViewMode<3.5)c=mix(c,vec3(.94,.97,.99),k*.6);}
-    /* sun from the set direction, blue-ish shade, and valleys a little darker than ridges */
-    vec3 L=normalize(uSun.xyz),N=normalize(vec3(-gx*.62,1.));float lit=dot(N,L)/max(L.z,.3),str=uViewMode>.5&&uViewMode<1.5?.16:uViewMode>3.5?.1:topo?.75:.86;
-    float sh=clamp(mix(1.,lit,str),.34,1.34);float ao=sat?clamp((broad-evOf(textureLod(uEnv,uv,3.)))*2.2,-.2,.12):0.;
-    vec3 tint=sat?mix(vec3(.90,.96,1.10),vec3(1.03,1.,.95),smoothstep(.5,1.2,sh)):vec3(1.);
-    gShade=mix(sh*(1.+ao),1.,water);c=mix(c*sh*tint*(1.+ao),c,water);if(sat)c=mix(c,.8+.2*(1.-exp((.8-c)*5.)),step(.8,c)); /* bright snow keeps its shading instead of clipping */
-    if(sat){float b=(1.-smoothstep(.02,.09+.05*nC.r,s))*(1.-smoothstep(.8,1.8,sl))*(1.-urb*.8);c=mix(c,vec3(.76,.70,.57),b*.6*(1.-water));}
   }
   float contStr=(topo?.8:uStyle.y)*lay;
   if(contStr>.01){float stepH=.45,df=max(sl*pc,1e-4);vec2 q=vec2(h/stepH,h/(stepH*5.)),fr=fract(q),w=df/vec2(stepH,stepH*5.);vec2 ln=1.-smoothstep(vec2(0.),w*vec2(1.2,1.7),min(fr,1.-fr));ln*=1.-smoothstep(.2,.6,w);c=mix(c,vec3(.32,.26,.20),max(ln.x*.26,ln.y*.6)*contStr);}
   float away;int pv=vote(p,away);
-  /* provinces: in the satellite view the land keeps its own light and dark and takes on the hue */
   if(uFlags.y>.5&&pv>0){vec3 q=texelFetch(uPal,ivec2(pv,6),0).rgb;const vec3 Y=vec3(.3,.59,.11);if(sat)q=mix(q*dot(c,Y)/max(dot(q,Y),.08),q,.22);c=mix(c,q,uFlags.z*(1.-.8*town));}
   if(uFlags.w>.5)c=mix(c,uViewMode>.5&&uViewMode<1.5||uViewMode>2.5?vec3(.25,.28,.32):vec3(1.),.68*(1.-smoothstep(uBorderPx*.5-.5,uBorderPx*.5+.6,away/pc)));
-  /* sculpt / climate overlays */
   if(uStyle.w>.5){
     if(uStyle.w<1.5)c=mix(c,env.r<0.?mix(vec3(.2,.45,.8),vec3(.92,.92,.88),env.r+1.):mix(vec3(.92,.92,.88),vec3(.82,.28,.2),env.r),.48);
     else if(uStyle.w<2.5)c=mix(c,env.g<0.?mix(vec3(.82,.56,.24),vec3(.9,.9,.85),env.g+1.):mix(vec3(.9,.9,.85),vec3(.16,.58,.88),env.g),.52);
@@ -295,13 +432,13 @@ void main(){
     float band=1.-smoothstep(0.,cwE,max(d-e*.9,0.));band*=band;
     /* tree crowns and gaps: soft clumps, denser right at the bank */
     float clump=smoothstep(.3,.68,fbm(vP*11.+uSeed,pc*11.,5)+.25*(1.-smoothstep(0.,cwE*.5,max(d-e,0.))));
-    float a=band*mix(.12,1.,clump)*.55*lod*(1.-est*.85);
-    vec3 veg=mix(vec3(.21,.28,.135),vec3(.30,.35,.19),fbm(vP*5.+uSeed*3.,pc*5.,3));
+    float a=band*mix(.12,1.,clump)*.32*lod*(1.-est*.85);
+    vec3 veg=mix(vec3(.24,.32,.16),vec3(.33,.39,.22),fbm(vP*5.+uSeed*3.,pc*5.,3));
     o=vec4(veg*a*cf,a*cf);return;
   }
   cf=(1.-sea)*(1.-sea)*mix(1.,1.-smoothstep(.45,1.,d/max(e,1e-4)),min(1.,sea*2.5));
-  float he=max(e,.55*pc),cov=e/he;
-  float water=(1.-smoothstep(he-aa*.5,he+aa*.5,d))*cov;
+  float he=max(e,.65*pc),cov=clamp(e/he,0.,1.);
+  float water=(1.-smoothstep(he-aa*.5,he+aa*.5,d))*mix(cov,1.,smoothstep(pc*1.2,pc*3.2,e));
   /* where rivers meet, each pixel goes to the one that covers it most, then to the one whose bank is furthest away */
   /* (the colour pass sits a hair nearer: drivers may round the two passes differently) */
   gl_FragDepth=.95-.88*(water+.02*clamp(e-d,-1.,1.))-(uPart>1.5?0.:4e-6);
