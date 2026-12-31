@@ -2822,6 +2822,8 @@
   }
 
   cv.addEventListener('pointerdown', e => {
+    if (document.activeElement && document.activeElement.matches('input,textarea,select')) document.activeElement.blur();
+    e.preventDefault();
     cv.setPointerCapture(e.pointerId); const p = rel(e); pts.set(e.pointerId, p); panR = null;
     if (mode3d && mesh3d) {
       e.preventDefault();

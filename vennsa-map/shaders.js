@@ -273,22 +273,24 @@ vec3 landCol(vec2 p,float pc,float s){
 
     if(!sat){c=topo?topoRamp(h):uViewMode>3.5?vec3(.95,.94,.91):m0.rgb;}
     else if(uGeoReady.x>.5){
-      /* C1-continuous 3x3 quadratic B-spline lookup over discrete biome IDs -> ZERO stair-stepped edges! */
-      float stp=.75+bl*2.2+uStyle.x*.52;
-      vec2 q=pw/stp-.5,qi=floor(q),qf=q-qi;
-      vec3 wx=vec3(.5*(1.-qf.x)*(1.-qf.x),.5+qf.x-qf.x*qf.x,.5*qf.x*qf.x);
-      vec3 wy=vec3(.5*(1.-qf.y)*(1.-qf.y),.5+qf.y-qf.y*qf.y,.5*qf.y*qf.y);
+      /* Exact C1-continuous compact radial kernel on fixed integer map cells -> ZERO moire, ZERO streaks, ZERO stepping */
+      float rad=min(2.45,.95+bl*1.25+uStyle.x*.30),r2=rad*rad;
+      ivec2 ci=ivec2(floor(pw));
       int idA=-1,idB=-1,idC=-1;float wA=0.,wB=0.,wC=0.;
-      int n9=9+LOOP0;
-      for(int k=0;k<n9;k++){
-        int ix=k%3,iy=k/3;
-        float wt=(ix==0?wx.x:ix==1?wx.y:wx.z)*(iy==0?wy.x:iy==1?wy.y:wy.z);
-        if(wt<.001)continue;
-        int id=trAt((qi+vec2(float(ix),float(iy)))*stp+.5);
+      int n25=25+LOOP0;
+      for(int k=0;k<n25;k++){
+        ivec2 j=ci+ivec2(k%5-2,k/5-2);
+        vec2 d=(vec2(j)+.5)-pw;
+        float d2=dot(d,d);
+        if(d2>=r2)continue;
+        float u=1.-sqrt(d2)/rad;
+        float wt=u*u*(3.-2.*u);
+        int id=int(texelFetch(uTerr,clamp(j,ivec2(0),uMapI-1),0).r);
         if(idA<0||id==idA){idA=id;wA+=wt;}
         else if(idB<0||id==idB){idB=id;wB+=wt;}
         else if(idC<0||id==idC){idC=id;wC+=wt;}
       }
+      if(idA<0){idA=trAt(pw);wA=1.;}
       /* Ensure dominant biome is idA for clean DEM-biased blending */
       if(wB>wA){int ti=idA;idA=idB;idB=ti;float tw=wA;wA=wB;wB=tw;}
       if(wC>wB){int ti=idB;idB=idC;idC=ti;float tw=wB;wB=wC;wC=tw;}
@@ -345,7 +347,7 @@ vec3 landCol(vec2 p,float pc,float s){
     float lit=dot(N,L)/max(L.z,.3);
     float str=uViewMode>.5&&uViewMode<1.5?.16:uViewMode>3.5?.10:topo?.75:.78;
     float sh=clamp(mix(1.,lit,str),.40,1.28);
-    float ao=sat?clamp((broad-evOf(textureLod(uEnv,uv,3.)))*2.0+(demH-.5)*.14,-.22,.14):0.;
+    float ao=sat?clamp((broad-(textureLod(uEnv,uv,3.).r*255.-128.)/127.)*2.0+(demH-.5)*.14,-.22,.14):0.;
     vec3 tint=sat?mix(vec3(.92,.96,1.08),vec3(1.03,1.,.96),smoothstep(.55,1.15,sh)):vec3(1.);
     gShade=mix(sh*(1.+ao),1.,water);
     c=mix(c*sh*tint*(1.+ao),c,water);
